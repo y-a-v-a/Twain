@@ -8,7 +8,7 @@ let package = Package(
         .macOS(.v15)
     ],
     dependencies: [
-        .package(url: "https://github.com/y-a-v-a/textual", revision: "7c14722888f1c7de5a3bdff4ebca87dbd0c46d57")
+        .package(url: "https://github.com/y-a-v-a/textual", revision: "88ab6a85dccf79b5158cc73d9fd90263d70fe7a9")
     ],
     targets: [
         // Theme + Textual styles, shared between the app and the Quick Look
