@@ -2,6 +2,8 @@
 
 A fast, minimal Markdown viewer for macOS. Read-only — no editing, just rendering.
 
+**Documentation:** <https://y-a-v-a.github.io/Twain/>
+
 ![Twain Test Document](docs/screenshot.png)
 
 ## Requirements

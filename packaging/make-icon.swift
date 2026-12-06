@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Regenerates packaging/Twain.icns and public/twain-icon.png from the Icon Composer source
+// Regenerates packaging/Twain.icns and docs/twain-icon.png from the Icon Composer source
 // packaging/Twain.icon. Run from the repo root after editing the icon: `packaging/make-icon.swift`.
 //
 // Needs Xcode 26+ (Icon Composer's ictool). The app still ships the committed .icns
@@ -69,5 +69,5 @@ for px in [16, 32, 64, 128, 256, 512, 1024] {
 run("/usr/bin/iconutil", ["-c", "icns", iconset.path, "-o", "packaging/Twain.icns"])
 
 // The docs page rounds and shadows the image itself, so it gets the bare squircle.
-writePNG(renderBody(256), to: URL(fileURLWithPath: "public/twain-icon.png"))
-print("Wrote packaging/Twain.icns and public/twain-icon.png")
+writePNG(renderBody(256), to: URL(fileURLWithPath: "docs/twain-icon.png"))
+print("Wrote packaging/Twain.icns and docs/twain-icon.png")

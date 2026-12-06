@@ -42,4 +42,4 @@ Do this before producing implementation code. A few sentences is fine — the go
 
 ## App icon
 
-- **`packaging/Twain.icon` (Icon Composer) is the source; `packaging/Twain.icns` and `public/twain-icon.png` are generated** by `packaging/make-icon.swift` (needs Xcode 26's `ictool`). Don't edit the outputs by hand. The `.icns` stays committed because CI builds with Xcode 16, which can't compile `.icon` documents.
+- **`packaging/Twain.icon` (Icon Composer) is the source; `packaging/Twain.icns` and `docs/twain-icon.png` are generated** by `packaging/make-icon.swift` (needs Xcode 26's `ictool`). Don't edit the outputs by hand. The `.icns` stays committed because CI builds with Xcode 16, which can't compile `.icon` documents.
