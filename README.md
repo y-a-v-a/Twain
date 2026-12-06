@@ -2,7 +2,7 @@
 
 A fast, minimal Markdown viewer for macOS. Read-only — no editing, just rendering.
 
-![Twain Test Document](Twain.png)
+![Twain Test Document](docs/screenshot.png)
 
 ## Requirements
 
@@ -43,7 +43,7 @@ See `twain --help` for all options.
 ## Packaged builds
 
 Downloadable builds are produced by the [`Package` workflow](.github/workflows/package.yml).
-Pushing a `v*` tag (e.g. `v0.6.1`) stamps the version into `Info.plist`, builds a release
+Pushing a `v*` tag (e.g. `v0.6.1`) stamps the version into `packaging/Info.plist`, builds a release
 bundle, and publishes `Twain-<version>.zip` as a [GitHub Release](../../releases). The
 workflow can also be run by hand (**Actions → Package → Run workflow**) with a version string.
 
@@ -90,7 +90,7 @@ instantly, no restart needed.
 
 You can tune colors (hex `#RRGGBB`), heading scales, code-block styling, paragraph line height
 (`paragraph.lineSpacingScale`), window padding (`layout.contentInset`), and more. See the
-repo's `theme.json` for all available options. Theme files stay forward-compatible: any section
+repo's `docs/theme.json` for all available options. Theme files stay forward-compatible: any section
 you omit falls back to its built-in default, and if the file is missing or invalid Twain uses
 the default theme.
 
@@ -198,7 +198,7 @@ osascript -e 'tell application "Twain" to close every document'
 
 Documents are addressable by index (registration order) or by file name. The first script
 that targets Twain triggers a one-time macOS Automation permission prompt for the calling
-app. The dictionary is defined in `Twain.sdef`; end-to-end checks live in
+app. The dictionary is defined in `packaging/Twain.sdef`; end-to-end checks live in
 `Tests/applescript/run-tests.sh` (macOS only).
 
 ## Development & Testing

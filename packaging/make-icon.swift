@@ -1,6 +1,6 @@
 #!/usr/bin/env swift
-// Regenerates Twain.icns and public/twain-icon.png from the Icon Composer source
-// Twain.icon. Run from the repo root after editing the icon: `./make-icon.swift`.
+// Regenerates packaging/Twain.icns and public/twain-icon.png from the Icon Composer source
+// packaging/Twain.icon. Run from the repo root after editing the icon: `packaging/make-icon.swift`.
 //
 // Needs Xcode 26+ (Icon Composer's ictool). The app still ships the committed .icns
 // because CI builds with Xcode 16, which can't compile .icon documents.
@@ -30,7 +30,7 @@ func run(_ path: String, _ args: [String]) {
 /// Renders the squircle at `size` px with ictool and returns it as a CGImage.
 func renderBody(_ size: Int) -> CGImage {
     let out = tmp.appendingPathComponent("body-\(size).png")
-    run(ictool, ["Twain.icon", "--export-image", "--output-file", out.path, "--platform", "macOS",
+    run(ictool, ["packaging/Twain.icon", "--export-image", "--output-file", out.path, "--platform", "macOS",
                  "--rendition", "Default", "--width", "\(size)", "--height", "\(size)", "--scale", "1"])
     let src = CGImageSourceCreateWithURL(out as CFURL, nil)!
     return CGImageSourceCreateImageAtIndex(src, 0, nil)!
@@ -66,8 +66,8 @@ for px in [16, 32, 64, 128, 256, 512, 1024] {
         writePNG(image, to: iconset.appendingPathComponent("icon_\(name).png"))
     }
 }
-run("/usr/bin/iconutil", ["-c", "icns", iconset.path, "-o", "Twain.icns"])
+run("/usr/bin/iconutil", ["-c", "icns", iconset.path, "-o", "packaging/Twain.icns"])
 
 // The docs page rounds and shadows the image itself, so it gets the bare squircle.
 writePNG(renderBody(256), to: URL(fileURLWithPath: "public/twain-icon.png"))
-print("Wrote Twain.icns and public/twain-icon.png")
+print("Wrote packaging/Twain.icns and public/twain-icon.png")

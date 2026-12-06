@@ -32,7 +32,7 @@ jobs:
           /usr/libexec/PlistBuddy \
             -c "Set :CFBundleShortVersionString $VERSION" \
             -c "Set :CFBundleVersion $VERSION" \
-            Info.plist
+            packaging/Info.plist
 
       # Developer ID signing needs the certificate in a keychain codesign can reach. A
       # throwaway keychain keeps it off the runner's login keychain; removed in cleanup.
@@ -88,7 +88,7 @@ jobs:
         env:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
-        run: ./notarize.sh .build/release/Twain.app
+        run: packaging/notarize.sh .build/release/Twain.app
 
       # ditto preserves executable bits and bundle structure; uploading the bare
       # .app would strip permissions (actions/upload-artifact limitation).
@@ -110,7 +110,7 @@ jobs:
           ln -s /Applications "$STAGING/Applications"
           hdiutil create -volname Twain -srcfolder "$STAGING" -fs HFS+ -format UDZO -ov "Twain-$VERSION.dmg"
           codesign --force --sign "$SIGN_IDENTITY" --timestamp "Twain-$VERSION.dmg"
-          ./notarize.sh "Twain-$VERSION.dmg"
+          packaging/notarize.sh "Twain-$VERSION.dmg"
           spctl --assess --type open --context context:primary-signature -vv "Twain-$VERSION.dmg"
 
       - name: Upload artifact

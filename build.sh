@@ -39,9 +39,9 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 # the next launch with "Taskgated Invalid Signature" (launchd spawn error 162).
 rm -f "$APP_BUNDLE/Contents/MacOS/Twain"
 cp ".build/$CONFIG/Twain" "$APP_BUNDLE/Contents/MacOS/Twain"
-cp Info.plist "$APP_BUNDLE/Contents/Info.plist"
-cp Twain.icns "$APP_BUNDLE/Contents/Resources/Twain.icns"
-cp Twain.sdef "$APP_BUNDLE/Contents/Resources/Twain.sdef"
+cp packaging/Info.plist "$APP_BUNDLE/Contents/Info.plist"
+cp packaging/Twain.icns "$APP_BUNDLE/Contents/Resources/Twain.icns"
+cp packaging/Twain.sdef "$APP_BUNDLE/Contents/Resources/Twain.sdef"
 # The `twain` CLI ships in the bundle so the app's "Install Command Line Tool…"
 # menu item can copy it to ~/.bin without a source checkout.
 install -m 755 cli/twain "$APP_BUNDLE/Contents/Resources/twain"
@@ -60,7 +60,7 @@ APPEX="$APP_BUNDLE/Contents/PlugIns/TwainQuickLook.appex"
 rm -rf "$APPEX"
 mkdir -p "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources"
 cp "$BUILD_DIR/TwainQuickLook" "$APPEX/Contents/MacOS/TwainQuickLook"
-cp quicklook/Info.plist "$APPEX/Contents/Info.plist"
+cp packaging/quicklook/Info.plist "$APPEX/Contents/Info.plist"
 # The appex is its own main bundle, so it needs its own copies of both resource
 # bundles (Prism.js for code highlighting, math fonts for formulas).
 cp -r "$BUILD_DIR/textual_Textual.bundle" "$APPEX/Contents/Resources/"
@@ -85,7 +85,7 @@ else
     sign() { codesign --force --sign "$SIGN_IDENTITY" --options runtime --timestamp "$@"; }
 fi
 
-sign --entitlements quicklook/TwainQuickLook.entitlements "$APPEX"
+sign --entitlements packaging/quicklook/TwainQuickLook.entitlements "$APPEX"
 
 # Re-sign the assembled bundle so the fresh binary and resources carry a consistent
 # signature. Must come after the appex is signed: adding PlugIns content invalidates
@@ -96,5 +96,5 @@ echo "Built: $APP_BUNDLE"
 
 if [ $RUN -eq 1 ]; then
     echo "Opening Twain..."
-    open -a "$(pwd)/$APP_BUNDLE" test.md
+    open -a "$(pwd)/$APP_BUNDLE" docs/test.md
 fi

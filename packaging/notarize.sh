@@ -2,7 +2,7 @@
 # Notarizes a signed Twain.app or .dmg with Apple and staples the ticket to it, so
 # Gatekeeper accepts it even offline.
 #
-#   NOTARY_KEY_PATH=AuthKey_XXXX.p8 NOTARY_KEY_ID=XXXX NOTARY_ISSUER_ID=<uuid> ./notarize.sh <path>
+#   NOTARY_KEY_PATH=AuthKey_XXXX.p8 NOTARY_KEY_ID=XXXX NOTARY_ISSUER_ID=<uuid> packaging/notarize.sh <path>
 #
 # Credentials are an App Store Connect API key (Users and Access → Integrations → Keys).
 # An .app is submitted as a zip (notarytool doesn't take bundles) and the ticket is
