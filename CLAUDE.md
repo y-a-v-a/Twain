@@ -7,6 +7,10 @@ A minimal, read-only Markdown viewer for macOS, built with SwiftUI and the [Text
 - Keep the codebase small and flat — no unnecessary abstractions.
 - Follow the existing patterns: `@State` for view state, `FocusedValue` for menu commands, `Theme` for all visual styling.
 
+## Docs site
+
+- **`docs/index.html` is the GitHub Pages site (https://y-a-v-a.github.io/Twain/) and must stay on par with `README.md`.** Whenever `README.md` changes, check `docs/index.html` and update it in the same change: features, install steps, keyboard shortcuts, theme keys, URL scheme, CLI and AppleScript examples. The theme JSON block on the page must match `docs/theme.json`.
+
 ## Before writing code
 
 When implementing a non-trivial feature, briefly describe:
