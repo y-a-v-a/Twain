@@ -7,6 +7,10 @@ A minimal, read-only Markdown viewer for macOS, built with SwiftUI and the [Text
 - Keep the codebase small and flat — no unnecessary abstractions.
 - Follow the existing patterns: `@State` for view state, `FocusedValue` for menu commands, `Theme` for all visual styling.
 
+## Docs site
+
+- **`docs/index.html` is the GitHub Pages site (https://y-a-v-a.github.io/Twain/) and must stay on par with `README.md`.** Whenever `README.md` changes, check `docs/index.html` and update it in the same change: features, install steps, keyboard shortcuts, theme keys, URL scheme, CLI and AppleScript examples. The theme JSON block on the page must match `docs/theme.json`.
+
 ## Before writing code
 
 When implementing a non-trivial feature, briefly describe:
@@ -24,7 +28,7 @@ Do this before producing implementation code. A few sentences is fine — the go
 
 ## Quick Look gotchas
 
-- **The appex is hand-assembled — SPM cannot build `.appex` targets.** `TwainQuickLook` is a plain SPM executable whose entry point is swapped to Foundation's `_NSExtensionMain` at link time (`Package.swift` linker flags); `build.sh` bundles it into `Contents/PlugIns` with `quicklook/Info.plist` and signs it with `quicklook/TwainQuickLook.entitlements` *before* re-signing the outer app. The appex must stay sandboxed and must carry its own copies of the Textual and SwiftUIMath resource bundles (it is its own main bundle — without Textual's, code blocks print uncolored; without SwiftUIMath's, formulas draw blank). Math is enabled everywhere through `twainSyntaxExtensions` (Sources/TwainRendering/MarkdownSyntax.swift); every new parser must use it. `Tests/quicklook/verify-bundle.sh` (run in CI) checks all of this. `Tests/quicklook/verify-math-launch.sh` (also in CI, needs a GUI session) opens a formula document with the build directory's bundle hidden, because SwiftPM's `Bundle.module` falls back to that absolute path and hides lookups that only work on the build machine.
+- **The appex is hand-assembled — SPM cannot build `.appex` targets.** `TwainQuickLook` is a plain SPM executable whose entry point is swapped to Foundation's `_NSExtensionMain` at link time (`Package.swift` linker flags); `build.sh` bundles it into `Contents/PlugIns` with `packaging/quicklook/Info.plist` and signs it with `packaging/quicklook/TwainQuickLook.entitlements` *before* re-signing the outer app. The appex must stay sandboxed and must carry its own copies of the Textual and SwiftUIMath resource bundles (it is its own main bundle — without Textual's, code blocks print uncolored; without SwiftUIMath's, formulas draw blank). Math is enabled everywhere through `twainSyntaxExtensions` (Sources/TwainRendering/MarkdownSyntax.swift); every new parser must use it. `Tests/quicklook/verify-bundle.sh` (run in CI) checks all of this. `Tests/quicklook/verify-math-launch.sh` (also in CI, needs a GUI session) opens a formula document with the build directory's bundle hidden, because SwiftPM's `Bundle.module` falls back to that absolute path and hides lookups that only work on the build machine.
 - **Never assign the preview controller's `view` in `preparePreviewOfFile`.** Quick Look attaches the controller's original view to its remote bridge before that method runs; a replaced view silently never renders and Finder shows "Extension … failed during preview". Install the hosting view as a subview (clearing previous subviews for controller reuse) — see PreviewViewController.swift.
 - **The extension renders with `Theme.default`, never the user theme.** The sandbox blocks `~/.config/twain/theme.json`; don't "fix" the preview by loading it.
 - **Theme/style types live in `Sources/TwainRendering`** (shared by app and appex). New members used from the app or appex need `public`; tests reach internals via `@testable import TwainRendering`.
@@ -42,4 +46,4 @@ Do this before producing implementation code. A few sentences is fine — the go
 
 ## App icon
 
-- **`Twain.icon` (Icon Composer) is the source; `Twain.icns` and `public/twain-icon.png` are generated** by `./make-icon.swift` (needs Xcode 26's `ictool`). Don't edit the outputs by hand. The `.icns` stays committed because CI builds with Xcode 16, which can't compile `.icon` documents.
+- **`packaging/Twain.icon` (Icon Composer) is the source; `packaging/Twain.icns` and `docs/twain-icon.png` are generated** by `packaging/make-icon.swift` (needs Xcode 26's `ictool`). Don't edit the outputs by hand. The `.icns` stays committed because CI builds with Xcode 16, which can't compile `.icon` documents.

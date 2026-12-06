@@ -6,7 +6,7 @@
 # Undo with: pluginkit -r <path printed below>
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 CONFIG="${1:-debug}"
 APPEX="$(pwd)/.build/$CONFIG/Twain.app/Contents/PlugIns/TwainQuickLook.appex"
 
@@ -15,4 +15,4 @@ APPEX="$(pwd)/.build/$CONFIG/Twain.app/Contents/PlugIns/TwainQuickLook.appex"
 pluginkit -a "$APPEX"
 pluginkit -e use -i io.vincentb.twain.quicklook
 pluginkit -m -v -p com.apple.quicklook.preview | grep -i twain
-echo "Registered. Test with: qlmanage -p test.md"
+echo "Registered. Test with: qlmanage -p docs/test.md"

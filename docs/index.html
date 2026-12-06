@@ -109,6 +109,10 @@
       font-size: 0.95em;
     }
     .note strong { color: var(--primary); }
+    .screenshot {
+      display: block; width: 100%; max-width: 480px; height: auto; margin: 8px 0 16px;
+      border: 1px solid var(--border); border-radius: 10px;
+    }
     footer {
       margin-top: 64px;
       padding-top: 24px;
@@ -130,14 +134,18 @@
       <div class="brand">Twain</div>
       <ul>
         <li><a href="#overview">Overview</a></li>
+        <li><a href="#install">Get Twain</a></li>
         <li><a href="#shortcuts">Keyboard shortcuts</a></li>
         <li><a href="#theming">Theming</a></li>
         <li class="sub"><a href="#theme-file">The theme file</a></li>
         <li class="sub"><a href="#theme-default">Default theme</a></li>
+        <li><a href="#quick-look">Quick Look</a></li>
         <li><a href="#automation">Automation &amp; scripting</a></li>
         <li class="sub"><a href="#url-scheme">URL scheme</a></li>
         <li class="sub"><a href="#cli">CLI</a></li>
+        <li class="sub"><a href="#agent-skill">Agent skill</a></li>
         <li class="sub"><a href="#applescript">AppleScript</a></li>
+        <li><a href="https://github.com/y-a-v-a/Twain">Source on GitHub</a></li>
       </ul>
     </nav>
 
@@ -164,13 +172,39 @@
           <li><strong>Light &amp; dark mode</strong> — follows the system appearance, with separate colors for each.</li>
           <li><strong>Sans-serif or serif</strong> — toggle the body font, with your choice (and font size) remembered across launches.</li>
           <li><strong>Multiple windows</strong> — open as many documents as you like, each in its own window.</li>
-          <li><strong>Agent-friendly</strong> — drives cleanly from scripts, coding agents, the <code>twain://</code> URL scheme, and AppleScript.</li>
+          <li><strong>Folder browsing</strong> — open a folder to browse its Markdown files and subfolders in a sidebar tree.</li>
+          <li><strong>YAML front matter</strong> — rendered as a key/value table, the way GitHub shows it; handy for agent skill files.</li>
+          <li><strong>Print &amp; PDF export</strong> — uses the on-screen theme, with real selectable text, page breaks that never slice a line, and code blocks wrapped for paper.</li>
+          <li><strong>Quick Look</strong> — select a Markdown file in Finder, press space, and get Twain&rsquo;s rendering.</li>
+          <li><strong>Agent-friendly</strong> — drives cleanly from scripts, coding agents, the <code>twain://</code> URL scheme, the <code>twain</code> CLI, and AppleScript.</li>
           <li><strong>Fully themeable</strong> — every color, scale, and spacing value is customizable through one external JSON file.</li>
         </ul>
         <p>
-          At roughly a 2&nbsp;MB release binary, it stays out of the way. This page covers the
-          two things you'll reach for most: <a href="#theming">theming the look</a> and
+          This page covers <a href="#install">getting Twain</a>,
+          <a href="#theming">theming the look</a>, <a href="#quick-look">Quick Look</a>, and
           <a href="#automation">driving it from scripts</a>.
+        </p>
+        <img class="screenshot" src="screenshot.png" alt="A Twain window showing a rendered Markdown document" width="778" height="1235">
+      </section>
+
+      <section id="install">
+        <h2>Get Twain</h2>
+        <p>Twain needs macOS 15 (Sequoia).</p>
+        <h3>Download</h3>
+        <p>
+          Packaged builds for Apple Silicon (arm64) are published as
+          <a href="https://github.com/y-a-v-a/Twain/releases">GitHub Releases</a>. Unzip the
+          download and drag <code>Twain.app</code> to <code>~/Applications</code> (or
+          <code>/Applications</code>). To get the <code>twain</code> CLI, launch the app once
+          and choose <strong>Twain → Install Command Line Tool…</strong> — it copies the
+          bundled script to <code>~/.bin/twain</code>.
+        </p>
+        <h3>Build from source</h3>
+        <p>With Xcode 16+ / Swift 6, clone the <a href="https://github.com/y-a-v-a/Twain">repository</a> and run:</p>
+        <pre><code>./install.sh</code></pre>
+        <p>
+          That installs <code>Twain.app</code> to <code>~/Applications</code> and the
+          <code>twain</code> CLI to <code>~/.bin</code>.
         </p>
       </section>
 
@@ -186,6 +220,8 @@
             <tr><td><kbd>Cmd</kbd>+<kbd>0</kbd></td><td>Reset font size</td></tr>
             <tr><td><kbd>Cmd</kbd>+<kbd>R</kbd></td><td>Refresh file from disk (documents also auto-reload on change)</td></tr>
             <tr><td><kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td><td>Toggle serif font</td></tr>
+            <tr><td><kbd>Cmd</kbd>+<kbd>P</kbd></td><td>Print (the panel's PDF menu covers Save as PDF and friends)</td></tr>
+            <tr><td><kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Export as PDF</td></tr>
           </tbody>
         </table>
         <p>Font size and font-style preferences are saved and restored across app restarts.</p>
@@ -222,10 +258,12 @@
           <thead><tr><th>Section</th><th>What it controls</th></tr></thead>
           <tbody>
             <tr><td><code>colors</code></td><td>Text, background, link, border, and divider colors (each with a <code>light</code> / <code>dark</code> pair).</td></tr>
-            <tr><td><code>headings</code></td><td><code>fontScales</code> — the size of each heading level <code>H1</code>–<code>H6</code> relative to body text — and <code>fontWeight</code>.</td></tr>
-            <tr><td><code>codeBlock</code></td><td>Code-block <code>background</code>, <code>cornerRadius</code>, <code>padding</code>, and <code>fontScale</code>.</td></tr>
+            <tr><td><code>headings</code></td><td><code>fontScales</code> — the size of each heading level <code>H1</code>–<code>H6</code> relative to body text — <code>fontWeight</code>, and the <code>topSpacing</code> / <code>bottomSpacing</code> around a heading.</td></tr>
+            <tr><td><code>codeBlock</code></td><td>Code-block <code>background</code>, <code>cornerRadius</code>, <code>padding</code>, <code>fontScale</code>, and <code>lineSpacingScale</code> (line height).</td></tr>
             <tr><td><code>blockQuote</code></td><td><code>borderColor</code> and <code>borderWidth</code> for the quote rule.</td></tr>
             <tr><td><code>paragraph</code></td><td><code>lineSpacingScale</code> (line height) and <code>bottomSpacing</code> between paragraphs.</td></tr>
+            <tr><td><code>table</code></td><td><code>cellVerticalPadding</code> and <code>cellHorizontalPadding</code> inside table cells.</td></tr>
+            <tr><td><code>list</code></td><td><code>markerSpacing</code> (gap between a list marker and its item) and <code>itemSpacing</code> (gap between items), both relative to the font size.</td></tr>
             <tr><td><code>layout</code></td><td><code>contentInset</code> — the padding between content and the window edges.</td></tr>
           </tbody>
         </table>
@@ -233,7 +271,8 @@
         <h3 id="theme-default">The default theme</h3>
         <p>
           This is the seed file Twain creates for you. Use it as the reference for every
-          available option — copy a section, change a value, save, and watch it apply:
+          available option — copy a section, change a value, save, and watch it apply. The
+          same file is available as <a href="theme.json"><code>theme.json</code></a>:
         </p>
         <pre><code>{
   "colors": {
@@ -248,13 +287,16 @@
   },
   "headings": {
     "fontScales": [2.0, 1.5, 1.25, 1.0, 0.875, 0.85],
-    "fontWeight": "semibold"
+    "fontWeight": "semibold",
+    "topSpacing": 24,
+    "bottomSpacing": 16
   },
   "codeBlock": {
     "background": { "light": "#f5f5f8", "dark": "#1f1f24" },
     "cornerRadius": 6,
     "padding": 16,
-    "fontScale": 0.85
+    "fontScale": 0.85,
+    "lineSpacingScale": 0.225
   },
   "blockQuote": {
     "borderColor": { "light": "#e4e4e8", "dark": "#42444e" },
@@ -263,6 +305,14 @@
   "paragraph": {
     "lineSpacingScale": 0.4,
     "bottomSpacing": 16
+  },
+  "table": {
+    "cellVerticalPadding": 6,
+    "cellHorizontalPadding": 13
+  },
+  "list": {
+    "markerSpacing": 0.5,
+    "itemSpacing": 0.25
   },
   "layout": {
     "contentInset": 32
@@ -277,6 +327,29 @@
           <li>Only include the sections you want to change — omitted values keep their defaults, so a minimal override file is perfectly valid.</li>
           <li>Font <em>size</em> and the serif/sans toggle live outside the theme file: adjust them with the <a href="#shortcuts">keyboard shortcuts</a> above; they persist across restarts.</li>
         </ul>
+      </section>
+
+      <section id="quick-look">
+        <h2>Quick Look</h2>
+        <p>
+          Twain ships a Quick Look extension: select a <code>.md</code> file in Finder, press
+          space, and the preview renders with Twain's default theme — headings, tables,
+          syntax-highlighted code and all. It registers automatically the first time you launch
+          the installed app. If previews still show plain text, enable it under
+          <strong>System Settings → General → Login Items &amp; Extensions → Quick Look</strong>,
+          or check registration with:
+        </p>
+        <pre><code>pluginkit -m -p com.apple.quicklook.preview | grep twain</code></pre>
+        <p>
+          The very first preview after a login can take a moment while macOS spins up the
+          extension process; subsequent previews are instant.
+        </p>
+        <div class="note">
+          <strong>Two limitations</strong>, both imposed by the extension sandbox: previews
+          always use the built-in default theme (the extension can't read
+          <code>~/.config/twain/theme.json</code>), and images referenced by the document
+          aren't shown (the extension may only read the previewed file).
+        </div>
       </section>
 
       <section id="automation">
@@ -302,6 +375,7 @@
             <tr><td><code>twain://open?file=/abs/path.md</code></td><td>Open a file</td></tr>
             <tr><td><code>twain://open?file=/abs/path.md&amp;search=text</code></td><td>Open and jump to the first match of <code>text</code></td></tr>
             <tr><td><code>twain://open?file=/abs/path.md&amp;activate=0</code></td><td>Open without bringing Twain to the front</td></tr>
+            <tr><td><code>twain://open-folder?dir=/abs/path</code></td><td>Open a folder window listing its Markdown files (<code>&amp;activate=0</code> works here too)</td></tr>
           </tbody>
         </table>
         <p>File paths must be absolute and query values percent-encoded:</p>
@@ -314,11 +388,24 @@
         </p>
         <pre><code>twain file.md
 twain a.md b.md                 # opens each in its own window
+twain ~/notes                   # browse a folder's markdown files and subfolders in a sidebar tree
 twain -g report.md              # open without stealing focus
 twain --find "Install" file.md  # open and jump to the first match
 twain --refresh                 # reload every open document from disk
 generate-report | twain -       # render stdin</code></pre>
         <p>See <code>twain --help</code> for all options.</p>
+
+        <h3 id="agent-skill">Agent skill</h3>
+        <p>
+          The repository includes
+          <a href="https://github.com/y-a-v-a/Twain/tree/main/skills/twain-markdown-viewer"><code>skills/twain-markdown-viewer/</code></a>,
+          a harness-agnostic <a href="https://agentskills.io">agent skill</a> that teaches a
+          coding agent to open Markdown files in Twain when you ask it to <em>open, show, view,
+          or preview</em> one (but not when you ask it to <em>read</em> or <em>study</em> it —
+          that's the agent's job). Install it by symlinking the directory into your agent's
+          skills location, for example for Claude Code:
+        </p>
+        <pre><code>ln -s "$(pwd)/skills/twain-markdown-viewer" ~/.claude/skills/</code></pre>
 
         <h3 id="applescript">AppleScript</h3>
         <p>
@@ -342,7 +429,7 @@ osascript -e 'tell application "Twain" to close every document'</code></pre>
         <p>
           Documents are addressable by index (registration order) or by file name. The first
           script that targets Twain triggers a one-time macOS Automation permission prompt for the
-          calling app. The dictionary is defined in <code>Twain.sdef</code>.
+          calling app. The dictionary is defined in <code>packaging/Twain.sdef</code>.
         </p>
         <div class="note">
           <strong>Read-only by design.</strong> Every automation hook either renders, reloads,

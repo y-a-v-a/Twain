@@ -24,7 +24,8 @@ PLIST="$APPEX/Contents/Info.plist"
 # Twain enables Textual's `.math` extension, and formulas draw blank without
 # SwiftUIMath's fonts — both copies must ship.
 for dir in "$APP/Contents/Resources" "$APPEX/Contents/Resources"; do
-    [ -d "$dir/swiftui-math_SwiftUIMath.bundle/mathFonts.bundle" ] \
+    math="$dir/swiftui-math_SwiftUIMath.bundle"
+    [ -d "$math/mathFonts.bundle" ] || [ -d "$math/Contents/Resources/mathFonts.bundle" ] \
         || fail "SwiftUIMath bundle (math fonts) missing from $dir"
 done
 
