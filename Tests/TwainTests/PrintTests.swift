@@ -195,7 +195,7 @@ struct DocumentPrinterTests {
 
     // Syntax highlighting must survive into the printed output. Prism lives in Textual's
     // resource bundle, which plain `swift test` can't locate; run with
-    //   PACKAGE_RESOURCE_BUNDLE_PATH="$PWD/.build/arm64-apple-macosx/debug" swift test
+    //   PACKAGE_RESOURCE_BUNDLE_PATH="$(swift build --show-bin-path)" swift test
     // to exercise this test — without the variable it skips rather than flakes.
     @Test func printedCodeKeepsHighlightColorsWhenPrismIsAvailable() async throws {
         guard ProcessInfo.processInfo.environment["PACKAGE_RESOURCE_BUNDLE_PATH"] != nil else {

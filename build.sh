@@ -29,8 +29,7 @@ else
     swift build
 fi
 
-ARCH=$(uname -m | sed s/x86_64/x86_64/ | sed s/arm64/arm64/)
-BUILD_DIR=".build/${ARCH}-apple-macosx/${CONFIG}"
+BUILD_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
 
 APP_BUNDLE=".build/$CONFIG/Twain.app"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
