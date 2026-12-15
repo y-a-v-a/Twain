@@ -125,6 +125,38 @@ f(x) = \begin{cases} x^2 & x \ge 0 \\ -x & x < 0 \end{cases}
 
 What he chalked inside code, `$x^2$`, he meant literally, and so should the viewer.
 
+## Chapter V¾ — In Which the Author Draws a Map
+
+A pilot carries the river in his head; the rest of us need a chart. Mine is drawn in Mermaid, and Twain draws it back as a picture:
+
+```mermaid
+flowchart TD
+    A[St. Louis] --> B{Fog on the river?}
+    B -- Yes --> C[Tie up and wait]
+    B -- No --> D[Steam for Cairo]
+    C --> D
+    D --> E((New Orleans))
+```
+
+The conversation that preceded every departure went the same way:
+
+```mermaid
+sequenceDiagram
+    participant C as Captain
+    participant P as Pilot
+    C ->> P: Can we make Cairo by dark?
+    P -->> C: If the river allows it
+    C ->> P: The river always allows it
+```
+
+The ledger of a cub's ambitions, which Twain cannot draw, stays as written, so not a figure is lost:
+
+```mermaid
+pie title Ambitions
+    "Pilot" : 90
+    "Anything else" : 10
+```
+
 ## Chapter VI — An Illustration, at Considerable Expense
 
 The publisher insisted on a frontispiece, claiming no book sells without one. Here it is, and I am told it cost more than the words:
