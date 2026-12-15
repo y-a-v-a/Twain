@@ -99,10 +99,10 @@ the default theme.
 ## Quick Look
 
 Twain ships a Quick Look extension: select a `.md` file in Finder, press space, and the
-preview renders with Twain's default theme — headings, tables, syntax-highlighted code
-and all. It registers automatically the first time you launch the installed app. If
-previews still show plain text, enable it under **System Settings → General →
-Login Items & Extensions → Quick Look**, or check registration with:
+preview renders with Twain's default theme — headings, tables, syntax-highlighted code,
+Mermaid diagrams and all. It registers automatically the first time you launch the
+installed app. If previews still show plain text, enable it under **System Settings →
+General → Login Items & Extensions → Quick Look**, or check registration with:
 
 ```bash
 pluginkit -m -p com.apple.quicklook.preview | grep twain
@@ -121,6 +121,9 @@ referenced by the document aren't shown (the extension may only read the preview
 - 🗂️ YAML front matter rendered as a key/value table, the way GitHub shows it — handy for
   agent skill files
 - 🌈 Native syntax highlighting in code blocks (automatic language detection)
+- 🧜 Mermaid diagrams: ` ```mermaid ` blocks render as vector diagrams in the theme's colors —
+  flowcharts, sequence, class, state and ER diagrams, and XY charts. Other types (pie, gantt,
+  mindmap, …) and diagrams that don't parse show their source as an ordinary code block
 - 🔤 Sans-serif and serif font options
 - 💾 Persistent font size and style preferences
 - 🎨 Customizable theming via external JSON — auto-created, editable from Settings, applied live
@@ -223,6 +226,9 @@ they take a few seconds.
 ## Stack
 
 - SwiftUI + [Textual](https://github.com/gonzalezreal/textual) for native Markdown rendering with Prism.js syntax highlighting
+- [BeautifulMermaid](https://github.com/lukilabs/beautiful-mermaid-swift) (MIT) for native Mermaid
+  diagram layout and drawing, with [elk-swift](https://github.com/lukilabs/elk-swift) (EPL-2.0) for graph
+  layout — see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 - Swift Package Manager
 - ~5MB installed, Quick Look extension included — two orders of magnitude smaller
   than an Electron-based Markdown viewer
