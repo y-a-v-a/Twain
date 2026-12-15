@@ -11,10 +11,16 @@ public var twainSyntaxExtensions: [AttributedStringMarkdownParser.SyntaxExtensio
 
 /// The Markdown parser every Twain render site uses — document windows (with search highlights
 /// layered on top), print/PDF export and the Quick Look preview — so the three can't drift
-/// apart: Apple's parser with `twainSyntaxExtensions`, then front matter.
-public typealias TwainMarkdownParser = FrontMatterParser<AttributedStringMarkdownParser>
+/// apart: Apple's parser with `twainSyntaxExtensions`, then Mermaid diagrams, then front matter.
+///
+/// `diagramMaxHeight` caps a diagram's height (print keeps diagrams within a page); it is part
+/// of each diagram attachment's identity, so it must be a constant per render site.
+public typealias TwainMarkdownParser = FrontMatterParser<MermaidDiagramParser<AttributedStringMarkdownParser>>
 
 @MainActor
-public func twainMarkdownParser(baseURL: URL?) -> TwainMarkdownParser {
-    FrontMatterParser(base: AttributedStringMarkdownParser(baseURL: baseURL, syntaxExtensions: twainSyntaxExtensions))
+public func twainMarkdownParser(baseURL: URL?, diagramMaxHeight: CGFloat? = nil) -> TwainMarkdownParser {
+    FrontMatterParser(base: MermaidDiagramParser(
+        base: AttributedStringMarkdownParser(baseURL: baseURL, syntaxExtensions: twainSyntaxExtensions),
+        maxHeight: diagramMaxHeight
+    ))
 }
