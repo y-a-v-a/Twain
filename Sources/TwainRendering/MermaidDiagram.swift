@@ -155,10 +155,16 @@ struct MermaidDiagramView: View {
 
     @Environment(\.twainTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.mermaidScanMode) private var scanMode
 
     var body: some View {
         let diagramTheme = theme.diagramTheme(for: colorScheme)
+        let solid = scanMode?.isActive == true
         Canvas { context, size in
+            if solid {
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+                return
+            }
             context.withCGContext { cgContext in
                 Self.draw(graph, theme: diagramTheme, in: cgContext, size: size)
             }
@@ -183,6 +189,19 @@ struct MermaidDiagramView: View {
         NSGraphicsContext.restoreGraphicsState()
         context.restoreGState()
     }
+}
+
+/// Print's page-break scan needs to know where diagrams sit, but they are drawn inside Textual's
+/// attachment canvas, out of reach of preferences and geometry readers. While `isActive`, every
+/// diagram draws as a solid black block of its exact frame instead, which the scan finds in its
+/// raster; sizes never depend on this, so the layout is the one the pages draw.
+@MainActor @Observable public final class MermaidScanMode {
+    public var isActive = false
+    public init() {}
+}
+
+extension EnvironmentValues {
+    @Entry public var mermaidScanMode: MermaidScanMode? = nil
 }
 
 // MARK: - Theme
