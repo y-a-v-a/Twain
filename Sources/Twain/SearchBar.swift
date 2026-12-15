@@ -9,10 +9,10 @@ final class HighlightingMarkdownCache {
     /// The document's own URL. Foundation's parser resolves relative image destinations
     /// against it at parse time, so document-relative images come out as absolute file URLs
     /// that Textual's default attachment loader can fetch.
-    private let baseParser: FrontMatterParser<AttributedStringMarkdownParser>
+    private let baseParser: TwainMarkdownParser
 
     init(baseURL: URL? = nil) {
-        baseParser = FrontMatterParser(base: AttributedStringMarkdownParser(baseURL: baseURL, syntaxExtensions: twainSyntaxExtensions))
+        baseParser = twainMarkdownParser(baseURL: baseURL)
     }
 
     private(set) var markdown: String = ""

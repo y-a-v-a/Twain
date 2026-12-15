@@ -23,13 +23,13 @@ struct PrintJob {
 
 // MARK: - Print Markdown Parser
 
-/// The same parse the document windows use (Apple's Markdown parser plus Twain's task-list
+/// The same parse the document windows use (`twainMarkdownParser` plus Twain's task-list
 /// marker expansion), without the search-highlight overlay.
 struct PrintMarkdownParser: MarkupParser {
     var baseURL: URL?
 
     func attributedString(for input: String) throws -> AttributedString {
-        try FrontMatterParser(base: AttributedStringMarkdownParser(baseURL: baseURL, syntaxExtensions: twainSyntaxExtensions))
+        try twainMarkdownParser(baseURL: baseURL)
             .attributedString(for: input)
             .expandingTaskListMarkers(ifPresentIn: input)
     }

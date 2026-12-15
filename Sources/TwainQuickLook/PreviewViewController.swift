@@ -45,7 +45,7 @@ struct PreviewContent: View {
         ScrollView {
             DocumentText(
                 markdown,
-                parser: FrontMatterParser(base: AttributedStringMarkdownParser(baseURL: nil, syntaxExtensions: twainSyntaxExtensions)),
+                parser: twainMarkdownParser(baseURL: nil),
                 theme: theme
             )
                 .font(.system(size: 16))
