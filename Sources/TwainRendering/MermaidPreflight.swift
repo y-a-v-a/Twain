@@ -70,6 +70,8 @@ public enum MermaidPreflight {
         var lines = String(scalars).components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
         if let first = lines.firstIndex(where: { !$0.isEmpty }), lines[first] == "---" {
             guard let close = lines[(first + 1)...].firstIndex(of: "---") else { return nil }
+            // Mermaid draws a front-matter title; the library has nowhere to put it.
+            guard !lines[(first + 1)..<close].contains(where: { $0.hasPrefix("title:") }) else { return nil }
             lines.removeSubrange(first...close)
         }
         var output: [String] = []
@@ -107,8 +109,9 @@ public enum MermaidPreflight {
         var stack: [String] = []
         var subgraphPath: [String: [String]] = [:]
         var directionLine: [String: Int] = [:]
-        var mentions: [(id: String, path: [String], shaped: Bool)] = []
+        var mentions: [(id: String, path: [String], shape: String?, line: Int)] = []
         var edges: [(String, String)] = []
+        var styled: [String] = []
 
         for statement in statements {
             if statement == "end" {
@@ -131,6 +134,7 @@ public enum MermaidPreflight {
                 output.append("class \(idList(m[1]).joined(separator: ",")) \(m[2])")
             } else if let m = match(#"^style\s+([\w-]+(?:\s*,\s*[\w-]+)*)\s+(.+)$"#, statement) {
                 guard let props = styleProperties(m[2], addTextColor: true) else { return nil }
+                styled += idList(m[1]) // Mermaid's `style` creates the node it names
                 if !props.isEmpty { output.append("style \(idList(m[1]).joined(separator: ",")) \(props)") }
             } else if let m = match(#"^linkStyle\s+(default|\d+(?:\s*,\s*\d+)*)\s+(.+)$"#, statement) {
                 guard let props = styleProperties(m[2], addTextColor: false) else { return nil }
@@ -140,7 +144,7 @@ public enum MermaidPreflight {
             } else {
                 guard let parsed = FlowStatement(statement) else { return nil }
                 output.append(parsed.text)
-                mentions += parsed.mentions.map { ($0.id, stack, $0.shaped) }
+                mentions += parsed.mentions.map { ($0.id, stack, $0.shape, output.count - 1) }
                 edges += parsed.edges
             }
         }
@@ -151,15 +155,36 @@ public enum MermaidPreflight {
         // its ancestors, as when a node declared inside a subgraph is linked from outside.
         // Anything else is ambiguous between the library and Mermaid.
         var home: [String: [String]] = [:]
+        var firstMention: [String: (shape: String?, line: Int)] = [:]
+        var lastShape: [String: String] = [:]
         for mention in mentions {
             if subgraphPath[mention.id] != nil {
-                guard !mention.shaped else { return nil }
+                guard mention.shape == nil else { return nil }
                 continue
             }
-            guard let first = home[mention.id] else { home[mention.id] = mention.path; continue }
+            if let shape = mention.shape { lastShape[mention.id] = shape }
+            guard let first = home[mention.id] else {
+                home[mention.id] = mention.path
+                firstMention[mention.id] = (mention.shape, mention.line)
+                continue
+            }
             guard mention.path.count <= first.count, Array(first.prefix(mention.path.count)) == mention.path,
-                  !mention.shaped || mention.path == first else { return nil }
+                  mention.shape == nil || mention.path == first else { return nil }
         }
+        // Mermaid draws a node with the last shape and label it is given; the library keeps the
+        // first mention's. Declare the final one just before the first mention (same scope).
+        var inserts: [Int: [String]] = [:]
+        for (id, first) in firstMention.sorted(by: { $0.key < $1.key }) {
+            if let shape = lastShape[id], shape != first.shape { inserts[first.line, default: []].append(id + shape) }
+        }
+        let styleOnly = Array(Set(styled.filter { home[$0] == nil && subgraphPath[$0] == nil })).sorted()
+        for id in styleOnly { home[id] = [] }
+        guard !home.isEmpty || !subgraphPath.isEmpty else { return nil }
+        // The library draws a subgraph without nodes at zero size, losing its title.
+        for id in subgraphPath.keys where !home.values.contains(where: { $0.contains(id) }) { return nil }
+        // With an edge label anywhere, elk-swift places nested subgraph boxes off their nodes.
+        if subgraphPath.values.contains(where: { !$0.isEmpty }),
+           output.contains(where: { match(#"(-->|---|-\.->|-\.-|==>|===)\|"#, $0) != nil }) { return nil }
         guard home.count + subgraphPath.count + edges.count <= maxGraphElements, edges.count <= maxEdges else { return nil }
 
         // An edge between a subgraph and itself or anything inside it crashes elk-swift.
@@ -182,7 +207,19 @@ public enum MermaidPreflight {
                 return nil
             }
         }
-        return output.filter { !$0.isEmpty }
+        // Once any direction is kept the library switches to a layout where every subgraph
+        // without its own direction is drawn left to right, whatever the graph's direction.
+        // That layout also shifts subgraph boxes off their nodes when edges carry labels or loop.
+        let kept = Set(directionLine.filter { !output[$0.value].isEmpty }.keys)
+        let labelled = output.contains { match(#"(-->|---|-\.->|-\.-|==>|===)\|"#, $0) != nil }
+        guard kept.isEmpty || kept.count == subgraphPath.count && !labelled && !edges.contains(where: { $0.0 == $0.1 })
+        else { return nil }
+        var result: [String] = []
+        for (index, line) in output.enumerated() {
+            result += inserts[index] ?? []
+            if !line.isEmpty { result.append(line) }
+        }
+        return result + styleOnly
     }
 
     /// `subgraph id[Label]`, `subgraph id`, or `subgraph Some title` (id derived as the library does).
@@ -200,7 +237,7 @@ public enum MermaidPreflight {
     /// One node/edge statement, tokenised and re-emitted with canonical spacing and arrows.
     private struct FlowStatement {
         var text = ""
-        var mentions: [(id: String, shaped: Bool)] = []
+        var mentions: [(id: String, shape: String?)] = []
         var edges: [(String, String)] = []
         private let c: [Character]
         private var i = 0
@@ -248,10 +285,10 @@ public enum MermaidPreflight {
             var ids: [String] = []
             var parts: [String] = []
             while true {
-                guard let (id, nodeText, shaped) = node(), id != "end" else { return nil }
+                guard let (id, nodeText, shape) = node(), id != "end" else { return nil }
                 ids.append(id)
                 parts.append(nodeText)
-                mentions.append((id, shaped))
+                mentions.append((id, shape))
                 let save = i
                 skipSpaces()
                 guard i < c.count, c[i] == "&" else { i = save; break }
@@ -261,14 +298,14 @@ public enum MermaidPreflight {
             return (ids, parts.joined(separator: " & "))
         }
 
-        private mutating func node() -> (String, String, Bool)? {
+        private mutating func node() -> (String, String, String?)? {
             guard let id = word() else { return nil }
             var nodeText = id
-            var shaped = false
+            var shaped: String?
             if i < c.count, "[({>@".contains(c[i]) {
                 guard let shape = shape() else { return nil }
                 nodeText += shape
-                shaped = true
+                shaped = shape
             }
             if has(":::", at: i) {
                 i += 3
@@ -428,6 +465,21 @@ public enum MermaidPreflight {
             guard compositeScope[name] == from, labels[name] == nil else { return nil }
         }
         let transitions = statements.filter { if case .transition = $0.0 { true } else { false } }.count
+        guard transitions > 0 || !scope.isEmpty || !compositeScope.isEmpty else { return nil }
+        // Once a composite sets a direction the library draws every composite without one left
+        // to right, whatever the diagram's direction.
+        let directed = Set(statements.compactMap { if case .direction = $0.0 { $0.1.last } else { nil } })
+        // That layout also shifts composite boxes off their states when transitions carry labels or loop.
+        let awkward = statements.contains { if case .transition(let a, let b, let label) = $0.0 { label != nil || a == b } else { false } }
+        guard directed.isEmpty || directed.count == compositeScope.count && !awkward else { return nil }
+        // With a transition label anywhere, elk-swift places nested composite boxes off their states.
+        if compositeScope.values.contains(where: { !$0.isEmpty }),
+           statements.contains(where: { if case .transition(_, _, let label) = $0.0 { label != nil } else { false } }) { return nil }
+        // The library draws a composite without states at zero size, losing its title.
+        for name in compositeScope.keys
+        where !scope.values.contains(where: { $0.contains(name) }) && !compositeScope.values.contains(where: { $0.contains(name) }) {
+            return nil
+        }
         guard scope.count + compositeScope.count + transitions <= maxGraphElements, transitions <= maxEdges else { return nil }
 
         // The library keeps the first label a state gets, so emit `id : label` before its first use.
@@ -446,10 +498,11 @@ public enum MermaidPreflight {
             case .direction(let d): output.append("direction \(d)")
             case .state(let name):
                 // The library ignores a bare `state X`, which would lose a state no transition uses.
-                if labels[name] == nil { output.append("\(name) : \(name)") } else { introduce(name) }
+                if labels[name] != nil { introduce(name) } else if introduced.insert(name).inserted { output.append("\(name) : \(name)") }
             case .transition(let a, let b, let label):
                 introduce(a)
                 introduce(b)
+                introduced.formUnion([a, b])
                 output.append("\(a) --> \(b)" + (label.map { " : \($0)" } ?? ""))
             }
         }
@@ -494,7 +547,9 @@ public enum MermaidPreflight {
                 return nil // activate, autonumber, title, box, rect, option, create, unknown arrows ...
             }
         }
-        return blocks.isEmpty ? output : nil
+        // Without a participant the library draws nothing, not even the blocks.
+        let hasActor = output.contains { match(#"^(participant |actor |Note |[\w\p{L}]+(-|\)))"#, $0) != nil }
+        return blocks.isEmpty && hasActor ? output : nil
     }
 
     // MARK: - Class diagram
@@ -539,7 +594,7 @@ public enum MermaidPreflight {
         }
         let relations = output.filter { match(#"^\w+ (\"[^\"]*\" )?(\#(arrow)) "#, $0) != nil }.count
         let classes = Set(output.dropFirst().compactMap { match(#"^(?:class\s+)?(\w+)"#, $0)?[1] }).count
-        guard !inBody, relations <= maxEdges, classes + relations <= maxGraphElements else { return nil }
+        guard !inBody, classes > 0, relations <= maxEdges, classes + relations <= maxGraphElements else { return nil }
         return output
     }
 
@@ -586,7 +641,7 @@ public enum MermaidPreflight {
         }
         let relations = output.filter { $0.hasSuffix("\"") && $0.contains(" : \"") && !$0.hasPrefix("  ") }.count
         let entities = Set(output.dropFirst().compactMap { match(#"^([\w-]+) (\{|[|}])"#, $0)?[1] }).count
-        guard !inEntity, relations <= maxERRelationships, entities + relations <= maxGraphElements else { return nil }
+        guard !inEntity, entities > 0, relations <= maxERRelationships, entities + relations <= maxGraphElements else { return nil }
         return output
     }
 
@@ -600,6 +655,7 @@ public enum MermaidPreflight {
         var lengths: [Int] = []
         var plotted: [Double] = []
         var valueRange: (lo: Double, hi: Double)?
+        var xRange: (lo: Double, hi: Double)?
         let title = #"(?:"([^"\[\]]*)"|([^\s"\[\]]+))"#
         func number(_ s: String) -> Double? {
             guard let v = Double(s.trimmingCharacters(in: .whitespaces)), v.isFinite, abs(v) < 1e15 else { return nil }
@@ -609,7 +665,8 @@ public enum MermaidPreflight {
             guard let lo = number(a), let hi = number(b), lo < hi else { return nil }
             return "\(a.trimmingCharacters(in: .whitespaces)) --> \(b.trimmingCharacters(in: .whitespaces))"
         }
-        guard !body.contains(where: { $0.contains(";") }) else { return nil }
+        // One x-axis line: which of several the library keeps is not something to rely on.
+        guard !body.contains(where: { $0.contains(";") }), body.filter({ $0.hasPrefix("x-axis") }).count <= 1 else { return nil }
         for line in body {
             if let m = match(#"^title\s+(?:"([^"]+)"|([^"]+))$"#, line) {
                 output.append("title \"\(m[1] + m[2])\"")
@@ -624,13 +681,16 @@ public enum MermaidPreflight {
                     names.append(name)
                 }
                 categories = names.count
+                xRange = nil
                 output.append("x-axis" + quoted(m[1] + m[2]) + " [\(names.joined(separator: ", "))]")
             } else if let m = match(#"^([xy])-axis(?:\s+\#(title))?\s+([^\s"]+)\s*-->\s*([^\s"]+)$"#, line) {
                 guard let r = range(m[4], m[5]) else { return nil }
-                if m[1] == "y", let lo = number(m[4]), let hi = number(m[5]) { valueRange = (lo, hi) }
+                let lo = number(m[4])!, hi = number(m[5])!
+                if m[1] == "y" { valueRange = (lo, hi) } else { xRange = (lo, hi); categories = nil }
                 output.append("\(m[1])-axis" + quoted(m[2] + m[3]) + " \(r)")
             } else if let m = match(#"^y-axis\s+\#(title)$"#, line) {
-                output.append("y-axis" + quoted(m[1] + m[2]))
+                // An empty title draws nothing, and a bare `y-axis` would not pass again.
+                if !(m[1] + m[2]).isEmpty { output.append("y-axis" + quoted(m[1] + m[2])) }
             } else if let m = match(#"^(bar|line)\s*\[([^\[\]]+)\]$"#, line) {
                 let values = m[2].split(separator: ",", omittingEmptySubsequences: false).map(String.init)
                 guard values.allSatisfy({ number($0) != nil }) else { return nil }
@@ -642,8 +702,17 @@ public enum MermaidPreflight {
                 return nil
             }
         }
-        // Values past the last category are silently dropped by the library.
-        guard !lengths.isEmpty, points <= maxRows, lengths.allSatisfy({ $0 <= (categories ?? .max) }) else { return nil }
+        // Values past the last category are silently dropped by the library; without categories
+        // the first series sets the count.
+        guard let first = lengths.first, points <= maxRows, lengths.allSatisfy({ $0 <= (categories ?? first) }) else { return nil }
+        // Values outside an explicit range are drawn across the title, legend and labels.
+        if let valueRange, !plotted.allSatisfy({ $0 >= valueRange.lo && $0 <= valueRange.hi }) { return nil }
+        // Category labels derived from a numeric x range must stay distinct.
+        if categories == nil, let xRange, first > 1 {
+            let step = (xRange.hi - xRange.lo) / Double(first - 1)
+            let labels = (0..<first).map { tickLabel(xRange.lo + step * Double($0)) }
+            guard Set(labels).count == labels.count else { return nil }
+        }
 
         // Without a y-axis range the library derives one from the data, like this.
         if valueRange == nil, let lo = plotted.min(), let hi = plotted.max() {
@@ -662,6 +731,12 @@ public enum MermaidPreflight {
         let interval = (hi - lo) / 6
         // It rounds to 1, 2, 5 or 10 times a power of ten: 0.7 up becomes 1, 0.07 up becomes 0.1.
         return interval > 0.7 || (interval > 0.07 && max(abs(lo), abs(hi)) <= 10)
+    }
+
+    /// The library's `_formatTickValue`.
+    private static func tickLabel(_ v: Double) -> String {
+        if v == v.rounded() && abs(v) < 1e15 { return String(Int(v)) }
+        return abs(v) < 10 ? String(format: "%.1f", v) : String(format: "%.0f", v)
     }
 
     private static func quoted(_ title: String) -> String { title.isEmpty ? "" : " \"\(title)\"" }

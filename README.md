@@ -123,7 +123,7 @@ referenced by the document aren't shown (the extension may only read the preview
 - 🌈 Native syntax highlighting in code blocks (automatic language detection)
 - 🧜 Mermaid diagrams: ` ```mermaid ` blocks render as vector diagrams in the theme's colors —
   flowcharts, sequence, class, state and ER diagrams, and XY charts. Other types (pie, gantt,
-  mindmap, …) and diagrams that don't parse show their source as an ordinary code block
+  mindmap, …) and diagrams Twain can't draw faithfully show their source as an ordinary code block
 - 🔤 Sans-serif and serif font options
 - 💾 Persistent font size and style preferences
 - 🎨 Customizable theming via external JSON — auto-created, editable from Settings, applied live

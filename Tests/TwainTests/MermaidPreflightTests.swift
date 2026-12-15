@@ -84,7 +84,7 @@ import Testing
     }
 
     @Test func frontMatterDirectivesCommentsAndLineEndingsAreDropped() {
-        let source = "---\r\ntitle: Flow\r\n---\r\n%%{init: {'theme':'dark'}}%%\r\ngraph LR\r\n%% note\r\n\tA-->B;\r\n"
+        let source = "---\r\nconfig:\r\n  look: classic\r\n---\r\n%%{init: {'theme':'dark'}}%%\r\ngraph LR\r\n%% note\r\n\tA-->B;\r\n"
         #expect(prepared(source) == "flowchart LR\nA --> B")
         #expect(prepared("---\ntitle: never closed\ngraph LR\nA --> B") == nil)
         #expect(prepared("graph LR\naccTitle: T\naccDescr {\nlong\n}\nA --> B") == "flowchart LR\nA --> B")
@@ -354,5 +354,101 @@ import Testing
             return
         }
         #expect(nodes.count == 3)
+    }
+
+    // MARK: - Regressions from the Codex review and the ground-truth fuzzing
+
+    @Test(arguments: [
+        // `_niceTickValues` loops forever when the tick interval is below the values' precision.
+        "xychart-beta\ny-axis 1 --> 1.0000000000000002\nbar [1]",
+        "xychart-beta\nbar [1e14, 1.00000000000001e14]",
+        // Repeated tick labels: a 0.2 span above 10 shows "100" twice; equal values span 0.2.
+        "xychart-beta\nbar [100, 101]",
+        "xychart-beta\nbar [5]",
+        // Values outside an explicit y range are drawn over the title, legend and labels.
+        "xychart-beta\nx-axis [a, b]\ny-axis 0 --> 10\nbar [20, 5]",
+        "xychart-beta\ny-axis 0 --> 10\nline [5, -1]",
+        // Without categories the first series sets the count; the rest of a longer one is dropped.
+        "xychart-beta\nbar [1, 2]\nline [1, 2, 3]",
+        // Category labels derived from a numeric x range would repeat ("1.0" three times).
+        "xychart-beta\nx-axis 1 --> 1.0001\nbar [1, 2, 3]",
+        // Which of two x-axis lines wins is not relied on.
+        "xychart-beta\nx-axis [a, b]\nx-axis 0 --> 5\nbar [1, 2]",
+    ])
+    func xyChartsTheLibraryWouldHangOnOrMisdrawAreRejected(source: String) {
+        #expect(prepared(source) == nil)
+    }
+
+    @Test func xyChartsWithinTheirRangesStillRender() {
+        #expect(prepared("xychart-beta\nbar [1, 2, 3]") == "xychart-beta\nbar [1, 2, 3]")
+        #expect(prepared("xychart-beta\ny-axis 0 --> 10\nbar [0, 10]\nline [2, 3]") != nil)
+        #expect(prepared("xychart-beta\nx-axis 0 --> 100\nbar [1, 2, 3]") != nil)
+        #expect(prepared("xychart-beta\nbar [-5000, 2.5e3, 1e4]") != nil)
+        // An empty axis title is dropped rather than left as a bare `y-axis` the next pass rejects.
+        #expect(prepared("xychart-beta\nline [1, 2]\ny-axis \"\"") == "xychart-beta\nline [1, 2]")
+    }
+
+    @Test func loneStatesAreKept() {
+        // The library ignores a bare `state X`; Mermaid draws it.
+        #expect(prepared("stateDiagram-v2\nstate X\nA --> B") == "stateDiagram-v2\nX : X\nA --> B")
+        #expect(prepared("stateDiagram-v2\nstate C {\nstate X\n}") == "stateDiagram-v2\nstate C {\nX : X\n}")
+        // Mentioned before, or twice: nothing extra, and the output is stable.
+        let used = "stateDiagram-v2\nA --> B\nstate A\nstate A"
+        #expect(prepared(used) == "stateDiagram-v2\nA --> B")
+        let twice = prepared("stateDiagram-v2\nstate X\nstate X")
+        #expect(twice == "stateDiagram-v2\nX : X")
+        #expect(twice.flatMap { prepared($0) } == twice)
+    }
+
+    @Test func flowchartNodesGetTheirLastShapeAndLabel() {
+        // Mermaid draws the last shape and label a node is given; the library keeps the first.
+        #expect(prepared("graph TD\nA --> B\nA[Start]") == "flowchart TD\nA[Start]\nA --> B\nA[Start]")
+        #expect(prepared("graph TD\nA[x] --> B\nA(y)") == "flowchart TD\nA(y)\nA[x] --> B\nA(y)")
+        #expect(prepared("graph TD\nA[x] --> A[x]") == "flowchart TD\nA[x] --> A[x]")
+    }
+
+    @Test func styleCreatesTheNodeItNames() {
+        // Mermaid's `style` adds the vertex; the library would draw nothing for it.
+        #expect(prepared("graph TD\nA --> B\nstyle Q fill:#ffffff")
+                == "flowchart TD\nA --> B\nstyle Q fill:#ffffff,color:#000000\nQ")
+        // `class` does not create one, in either.
+        #expect(prepared("graph TD\nA --> B\nclass Q hot") == "flowchart TD\nA --> B\nclass Q hot")
+    }
+
+    @Test(arguments: [
+        // The library draws empty subgraphs and composites at zero size, losing the title.
+        "graph TD\nA --> B\nsubgraph S[Title]\nend",
+        "graph TD\nsubgraph S\nsubgraph T\nend\nend\nA",
+        "stateDiagram-v2\nA --> B\nstate C {\n}",
+        // With an edge label anywhere, nested subgraph and composite boxes come loose from their nodes.
+        "flowchart TD\nA -->|x| B\nsubgraph C0\nsubgraph C1\nS3 --> S6\nend\nend",
+        "stateDiagram-v2\nA --> B : x\nstate C0 {\nstate C1 {\nS3 --> S6\n}\n}",
+        // Once one subgraph or composite sets a direction, the library lays out the others left to right.
+        "flowchart TD\nsubgraph S0\nC --> D\nend\nsubgraph S3\ndirection TB\nE --> F\nend",
+        "stateDiagram-v2\nstate C {\nX --> Y\n}\nstate D {\ndirection LR\nP --> Q\n}",
+        // ...and with directions everywhere, edge labels or self-loops still shift boxes off their nodes.
+        "flowchart BT\nsubgraph S0\ndirection BT\nA -->|x| B\nend\nsubgraph S1\ndirection LR\nC --> D\nend",
+        "flowchart BT\nsubgraph S0\ndirection BT\nA --> A\nend\nX --> Y",
+        "stateDiagram-v2\nstate C {\ndirection TB\n[*] --> S1\n}\nS3 --> S2 : go",
+        // A front-matter title is drawn by Mermaid; the library has nowhere to put it.
+        "---\ntitle: Flow\n---\ngraph TD\nA --> B",
+        // Nothing to draw.
+        "sequenceDiagram\nloop x\nend",
+        "sequenceDiagram",
+        "stateDiagram-v2",
+        "classDiagram\ndirection LR",
+        "erDiagram",
+        "graph TD\nclassDef a fill:#f00",
+    ])
+    func diagramsThatWouldLoseContentAreRejected(source: String) {
+        #expect(prepared(source) == nil)
+    }
+
+    @Test func directionsOnEverySubgraphAreKept() {
+        let docs = "flowchart LR\nsubgraph TOP\ndirection TB\nsubgraph B1\ndirection RL\ni1 --> f1\nend\nsubgraph B2\ndirection BT\ni2 --> f2\nend\nend\nA --> TOP --> B\nB1 --> B2"
+        #expect(prepared(docs) != nil)
+        // Directions Mermaid ignores (an edge leaves the subgraph) are dropped and do not count.
+        #expect(prepared("flowchart TD\nsubgraph S\ndirection LR\nA --> B\nend\nB --> C")
+                == "flowchart TD\nsubgraph S[S]\nA --> B\nend\nB --> C")
     }
 }
