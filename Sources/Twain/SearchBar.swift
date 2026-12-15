@@ -378,9 +378,8 @@ final class SearchState {
             // Mermaid diagrams are one character in the text but a picture on screen; size them
             // with the same rule their attachment uses.
             let diagramWidth = layout.contentWidth > 0 ? layout.contentWidth : nil
-            let diagramHeight = attributedString[run.range].runs.reduce(CGFloat.zero) { total, run in
-                total + (run.twain.mermaidDiagram?.fitted(toWidth: diagramWidth).height ?? 0)
-            }
+            let diagramHeight = attributedString.runs[run.range.lowerBound].twain.mermaidDiagram?
+                .fitted(toWidth: diagramWidth).height ?? 0
             return makeRenderedBlock(
                 range: lowerBound..<upperBound,
                 text: blockText,
@@ -438,15 +437,12 @@ final class SearchState {
     ) -> RenderedBlock {
         let pt = layout.pointsPerLineUnit
 
-        // Wrapped text lines, with any Mermaid diagram counted at its fitted height instead of
-        // as the single attachment character it is in `text`.
+        // Wrapped text lines, or the fitted height of a Mermaid diagram, which always has a
+        // block of its own (see `topLevelBlockRuns`).
         func proseLineUnits() -> CGFloat {
-            guard diagramHeight > 0 else {
-                return estimatedLineUnits(for: text, charactersPerLine: layout.charactersPerLine())
-            }
-            let prose = text.filter { $0 != "\u{FFFC}" }
-            return diagramHeight / pt
-                + (prose.isEmpty ? 0 : estimatedLineUnits(for: prose, charactersPerLine: layout.charactersPerLine()))
+            diagramHeight > 0
+                ? diagramHeight / pt
+                : estimatedLineUnits(for: text, charactersPerLine: layout.charactersPerLine())
         }
 
         switch intent?.kind {
@@ -583,6 +579,7 @@ final class SearchState {
         let runs = attributedString.runs
         var boundaries: [Boundary] = []
         var lastIntent: PresentationIntent.IntentType?
+        var lastWasDiagram = false
 
         for index in runs.indices {
             // Prefer the enclosing table (if any) over the innermost intent so that every
@@ -595,10 +592,15 @@ final class SearchState {
             }
             let intent = tableIntent ?? components?.last
 
-            if boundaries.isEmpty || intent != lastIntent {
+            // A diagram inside a list or quote gets its own block: it is one character but most
+            // of the height, which would otherwise be spread over the text around it.
+            let isDiagram = runs[index].twain.mermaidDiagram != nil
+
+            if boundaries.isEmpty || intent != lastIntent || isDiagram || lastWasDiagram {
                 boundaries.append(Boundary(index: index, intent: intent))
                 lastIntent = intent
             }
+            lastWasDiagram = isDiagram
         }
 
         return boundaries.enumerated().map { offset, boundary in

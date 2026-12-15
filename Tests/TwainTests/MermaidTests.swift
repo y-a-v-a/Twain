@@ -240,6 +240,25 @@ struct MermaidSearchTests {
         #expect(alpha < 0.1)
         #expect(omega > 0.9)
     }
+
+    /// A list or quote is one block, so its diagram's height must not spread over its text.
+    @Test(arguments: ["- ", "> "])
+    func scrollEstimateKeepsTextAroundNestedDiagramsInPlace(marker: String) throws {
+        let indent = marker == "> " ? "> " : "  "
+        let body = "Opening words that go on for a while before the alpha marker.\n\n"
+            + Samples.fenced(Samples.tallChain) + "\nOmega marker, then some closing words."
+        let lines = body.components(separatedBy: "\n")
+        let markdown = marker + lines[0] + "\n" + lines.dropFirst().map { indent + $0 }.joined(separator: "\n")
+        let state = SearchState(layout: Theme.default.blockLayout(fontSize: 16, contentWidth: 600))
+        let cache = HighlightingMarkdownCache()
+        state.updateDocument(markdown: markdown, using: cache)
+        #expect(cache.attributedString.runs.contains { $0.twain.mermaidDiagram != nil })
+
+        state.updateQuery("alpha marker")
+        #expect(try #require(state.currentMatchFraction) < 0.1)
+        state.updateQuery("omega marker")
+        #expect(try #require(state.currentMatchFraction) > 0.9)
+    }
 }
 
 // MARK: - Drawing
