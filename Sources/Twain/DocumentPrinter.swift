@@ -295,12 +295,16 @@ enum DocumentPrinter {
         // can be told apart from text and kept on one page.
         var contentSize = CGSize.zero
         var scan = RowScan(clean: [], diagram: [])
+        // Suspend after each toggle: ImageRenderer was seen to pick up an observed change only
+        // across a real suspension (render() itself did not need it, but nothing promises that).
         scanMode.isActive = true
+        try? await Task.sleep(for: .milliseconds(20))
         renderer.render { size, draw in
             contentSize = size
             scan = rowScan(contentSize: size, draw: draw)
         }
         scanMode.isActive = false
+        try? await Task.sleep(for: .milliseconds(20))
         guard contentSize.width > 0 else { return nil }
         let cleanRows = scan.clean
 
