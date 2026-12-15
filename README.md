@@ -230,8 +230,8 @@ they take a few seconds.
   diagram layout and drawing, with [elk-swift](https://github.com/lukilabs/elk-swift) (EPL-2.0) for graph
   layout — see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 - Swift Package Manager
-- ~5MB installed, Quick Look extension included — two orders of magnitude smaller
-  than an Electron-based Markdown viewer
+- ~35MB installed, Quick Look extension included — still a fraction of an Electron-based
+  Markdown viewer
 
 ## License
 
