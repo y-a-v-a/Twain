@@ -23,13 +23,15 @@ struct PrintJob {
 
 // MARK: - Print Markdown Parser
 
-/// The same parse the document windows use (Apple's Markdown parser plus Twain's task-list
+/// The same parse the document windows use (`twainMarkdownParser` plus Twain's task-list
 /// marker expansion), without the search-highlight overlay.
 struct PrintMarkdownParser: MarkupParser {
     var baseURL: URL?
+    /// Caps Mermaid diagrams (see `DocumentPrinter.diagramMaxHeight`) so none outgrows a page.
+    var diagramMaxHeight: CGFloat?
 
     func attributedString(for input: String) throws -> AttributedString {
-        try FrontMatterParser(base: AttributedStringMarkdownParser(baseURL: baseURL, syntaxExtensions: twainSyntaxExtensions))
+        try twainMarkdownParser(baseURL: baseURL, diagramMaxHeight: diagramMaxHeight)
             .attributedString(for: input)
             .expandingTaskListMarkers(ifPresentIn: input)
     }
@@ -88,9 +90,14 @@ enum PrintPagination {
     /// a break placed there cannot slice a line of text. When no clean row exists in the
     /// allowed window (e.g. inside a code block taller than a page), the break falls back to
     /// the natural page bottom.
+    ///
+    /// `keepTogether` lists vertical extents (Mermaid diagrams) that must not be split: a break
+    /// that would land inside one moves up to its top instead — even past the minimum page
+    /// fraction — as long as the extent fits on a page and doesn't start the page already.
     static func pageBottoms(
         contentHeight: CGFloat,
         pageHeight: CGFloat,
+        keepTogether: [ClosedRange<CGFloat>] = [],
         isCleanRow: (CGFloat) -> Bool
     ) -> [CGFloat] {
         let contentHeight = max(contentHeight, 1)
@@ -101,8 +108,20 @@ enum PrintPagination {
         while contentHeight - top > pageHeight {
             let proposed = top + pageHeight
             let limit = top + pageHeight * minPageFraction
-            let bottom = snappedBottom(proposed: proposed, limit: limit, isCleanRow: isCleanRow)
+            var bottom = snappedBottom(proposed: proposed, limit: limit, isCleanRow: isCleanRow)
                 ?? proposed
+            if let extent = keepTogether.first(where: { $0.lowerBound < bottom && bottom < $0.upperBound }),
+               extent.upperBound - extent.lowerBound <= pageHeight {
+                let extentTop = extent.lowerBound.rounded(.down)
+                // Moving the break is pointless when nothing but blank rows precede the extent
+                // on this page: that would emit an empty page and the extent still wouldn't fit.
+                // A diagram filling the width scans as clean rows, so it counts separately.
+                let hasContentAbove = keepTogether.contains { $0.upperBound > top && $0.upperBound <= extentTop }
+                    || stride(from: top, to: extentTop, by: 1).contains { !isCleanRow($0) }
+                if extentTop > top, hasContentAbove {
+                    bottom = extentTop
+                }
+            }
             bottoms.append(bottom)
             top = bottom
         }
@@ -194,6 +213,12 @@ enum DocumentPrinter {
         return (try? data.write(to: url, options: .atomic)) != nil
     }
 
+    /// The tallest a printed Mermaid diagram may be: most of a page, leaving room for the
+    /// heading or spacing above it so a diagram moved to a fresh page fits there whole.
+    static func diagramMaxHeight(bodyHeight: CGFloat) -> CGFloat {
+        (bodyHeight * 0.9).rounded(.down)
+    }
+
     /// The user's default paper size, from the system print settings.
     static func defaultPaperSize() -> CGSize {
         NSPrintInfo.shared.paperSize
@@ -214,8 +239,17 @@ enum DocumentPrinter {
 
         let counter = AttachmentLoadCounter()
         let imageLoader = CountingAttachmentLoader(base: URLAttachmentLoader.image(), counter: counter)
+        let scanMode = MermaidScanMode()
         let renderer = ImageRenderer(
-            content: AnyView(printContent(job: job, width: bodyWidth, imageLoader: imageLoader))
+            content: AnyView(
+                printContent(
+                    job: job,
+                    width: bodyWidth,
+                    diagramMaxHeight: diagramMaxHeight(bodyHeight: bodyHeight),
+                    imageLoader: imageLoader
+                )
+                    .environment(\.mermaidScanMode, scanMode)
+            )
         )
         renderer.proposedSize = ProposedViewSize(width: bodyWidth, height: nil)
 
@@ -259,17 +293,27 @@ enum DocumentPrinter {
             try? await Task.sleep(for: .milliseconds(200))
         }
 
+        // The scan pass draws diagrams as solid blocks (see MermaidScanMode), so their rows
+        // can be told apart from text and kept on one page.
         var contentSize = CGSize.zero
-        var cleanRows: [Bool] = []
+        var scan = RowScan(clean: [], diagram: [])
+        // Suspend after each toggle: ImageRenderer was seen to pick up an observed change only
+        // across a real suspension (render() itself did not need it, but nothing promises that).
+        scanMode.isActive = true
+        try? await Task.sleep(for: .milliseconds(20))
         renderer.render { size, draw in
             contentSize = size
-            cleanRows = rowScan(contentSize: size, draw: draw)
+            scan = rowScan(contentSize: size, draw: draw)
         }
+        scanMode.isActive = false
+        try? await Task.sleep(for: .milliseconds(20))
         guard contentSize.width > 0 else { return nil }
+        let cleanRows = scan.clean
 
         let bottoms = PrintPagination.pageBottoms(
             contentHeight: contentSize.height,
-            pageHeight: bodyHeight
+            pageHeight: bodyHeight,
+            keepTogether: Self.extents(of: scan.diagram)
         ) { y in
             let index = Int(y.rounded(.down))
             return cleanRows.indices.contains(index) && cleanRows[index]
@@ -310,13 +354,19 @@ enum DocumentPrinter {
         return data as Data
     }
 
-    /// Rasterizes the content once at 1× into a grayscale bitmap and marks the rows that are
-    /// uniform background — the rows page breaks may land on. Row indices count down from the
-    /// content top, matching the pagination coordinates.
+    struct RowScan {
+        /// Rows of uniform background — where page breaks may land.
+        var clean: [Bool]
+        /// Rows crossed by a Mermaid diagram (drawn as a solid block during the scan).
+        var diagram: [Bool]
+    }
+
+    /// Rasterizes the content once at 1× into a grayscale bitmap and classifies its rows. Row
+    /// indices count down from the content top, matching the pagination coordinates.
     private static func rowScan(
         contentSize: CGSize,
         draw: (CGContext) -> Void
-    ) -> [Bool] {
+    ) -> RowScan {
         let width = Int(contentSize.width.rounded())
         let height = Int(contentSize.height.rounded(.up))
         guard width > 0, height > 0, contentSize.height <= maxScanHeight,
@@ -329,14 +379,64 @@ enum DocumentPrinter {
                   space: CGColorSpaceCreateDeviceGray(),
                   bitmapInfo: CGImageAlphaInfo.none.rawValue
               )
-        else { return [] }
+        else { return RowScan(clean: [], diagram: []) }
 
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         draw(context)
 
-        guard let image = context.makeImage() else { return [] }
-        return uniformRows(in: image)
+        guard let image = context.makeImage() else { return RowScan(clean: [], diagram: []) }
+        return RowScan(clean: uniformRows(in: image), diagram: solidBlockRows(in: image))
+    }
+
+    /// Marks each pixel row of `image` crossed by a run of pure-black pixels at least `minRun`
+    /// wide or `minColumnRun` tall: the scan-pass stand-ins for Mermaid diagrams. The second
+    /// finds long chains, which the height cap scales down to a narrow strip. Glyphs never make
+    /// runs that long; a long black rule would make a one-row band, which no break can land
+    /// strictly inside.
+    static func solidBlockRows(in image: CGImage, minRun: Int = 32, minColumnRun: Int = 64) -> [Bool] {
+        guard let data = image.dataProvider?.data,
+              let bytes = CFDataGetBytePtr(data)
+        else { return [] }
+
+        let bytesPerPixel = image.bitsPerPixel / 8
+        guard image.width > 0, image.height > 0, bytesPerPixel > 0 else { return [] }
+
+        var rows = [Bool](repeating: false, count: image.height)
+        var columnRuns = [Int](repeating: 0, count: image.width)
+        for y in 0..<image.height {
+            let row = bytes + y * image.bytesPerRow
+            var run = 0
+            var tallest = 0
+            for x in 0..<image.width {
+                // The scan raster is grayscale: the first byte is the pixel's gray value.
+                let isBlack = row[x * bytesPerPixel] == 0
+                run = isBlack ? run + 1 : 0
+                columnRuns[x] = isBlack ? columnRuns[x] + 1 : 0
+                if run >= minRun { rows[y] = true }
+                tallest = max(tallest, columnRuns[x])
+            }
+            if tallest == minColumnRun {
+                for above in (y - minColumnRun + 1)...y { rows[above] = true }
+            } else if tallest > minColumnRun {
+                rows[y] = true
+            }
+        }
+        return rows
+    }
+
+    /// Consecutive `true` rows as content extents (top...bottom, in points at 1×).
+    static func extents(of rows: [Bool]) -> [ClosedRange<CGFloat>] {
+        var extents: [ClosedRange<CGFloat>] = []
+        var start: Int?
+        for (index, flagged) in (rows + [false]).enumerated() {
+            if flagged, start == nil { start = index }
+            if !flagged, let top = start {
+                extents.append(CGFloat(top)...CGFloat(index))
+                start = nil
+            }
+        }
+        return extents
     }
 
     /// Marks each pixel row of `image` that is a single uniform color; those rows are safe
@@ -369,11 +469,13 @@ enum DocumentPrinter {
 
     /// The document view rebuilt for paper: the same parse and themed styles as ContentView's
     /// on-screen stack (keep the modifiers in sync), minus search, with overflowing code blocks
-    /// wrapped instead of scrolled, and always in the light color scheme — printing a dark
-    /// theme's background would be unreadable on paper.
+    /// wrapped instead of scrolled, Mermaid diagrams no taller than `diagramMaxHeight`, and
+    /// always in the light color scheme — printing a dark theme's background would be
+    /// unreadable on paper.
     static func printContent(
         job: PrintJob,
         width: CGFloat,
+        diagramMaxHeight: CGFloat,
         imageLoader: some AttachmentLoader
     ) -> some View {
         let theme = job.theme
@@ -381,7 +483,11 @@ enum DocumentPrinter {
         let font: Font = family.map { .custom($0, size: job.fontSize) }
             ?? .system(size: job.fontSize)
 
-        return DocumentText(job.markdown, parser: PrintMarkdownParser(baseURL: job.baseURL), theme: theme)
+        return DocumentText(
+            job.markdown,
+            parser: PrintMarkdownParser(baseURL: job.baseURL, diagramMaxHeight: diagramMaxHeight),
+            theme: theme
+        )
             .textual.imageAttachmentLoader(imageLoader)
             .font(font)
             .fontDesign(job.useSerifFont && theme.serifFontFamily == nil ? .serif : .default)

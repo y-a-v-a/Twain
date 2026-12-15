@@ -169,6 +169,7 @@
         <ul>
           <li><strong>Live reload</strong> — open documents follow the file on disk, so a window re-renders the moment its source changes (atomic saves included).</li>
           <li><strong>Native rendering</strong> — built on SwiftUI with automatic syntax highlighting in code blocks.</li>
+          <li><strong>Mermaid diagrams</strong> — <code>```mermaid</code> blocks render as vector diagrams in the theme&rsquo;s colors: flowcharts, sequence, class, state and ER diagrams, and XY charts. Other types (pie, gantt, mindmap, &hellip;) and diagrams Twain can&rsquo;t draw faithfully show their source as an ordinary code block.</li>
           <li><strong>Light &amp; dark mode</strong> — follows the system appearance, with separate colors for each.</li>
           <li><strong>Sans-serif or serif</strong> — toggle the body font, with your choice (and font size) remembered across launches.</li>
           <li><strong>Multiple windows</strong> — open as many documents as you like, each in its own window.</li>
@@ -334,7 +335,7 @@
         <p>
           Twain ships a Quick Look extension: select a <code>.md</code> file in Finder, press
           space, and the preview renders with Twain's default theme — headings, tables,
-          syntax-highlighted code and all. It registers automatically the first time you launch
+          syntax-highlighted code, Mermaid diagrams and all. It registers automatically the first time you launch
           the installed app. If previews still show plain text, enable it under
           <strong>System Settings → General → Login Items &amp; Extensions → Quick Look</strong>,
           or check registration with:
@@ -441,6 +442,10 @@ osascript -e 'tell application "Twain" to close every document'</code></pre>
       <footer>
         Twain — a minimal Markdown viewer for macOS. Theme it by editing
         <code>~/.config/twain/theme.json</code> and saving; open windows restyle live.
+        <br>
+        Built with SwiftUI, <a href="https://github.com/gonzalezreal/textual">Textual</a> and
+        <a href="https://github.com/lukilabs/beautiful-mermaid-swift">BeautifulMermaid</a>
+        (<a href="https://github.com/y-a-v-a/Twain/blob/main/THIRD-PARTY-NOTICES.md">third-party notices</a>).
         <br>
         Created by <a href="https://www.vincentbruijn.nl">Vincent Bruijn</a>.
       </footer>

@@ -29,6 +29,9 @@ for dir in "$APP/Contents/Resources" "$APPEX/Contents/Resources"; do
         || fail "SwiftUIMath bundle (math fonts) missing from $dir"
 done
 
+# The Mermaid libraries' licence notices (EPL-2.0 needs the source pointer) ship with the app.
+[ -f "$APP/Contents/Resources/THIRD-PARTY-NOTICES.md" ] || fail "THIRD-PARTY-NOTICES.md missing from the app"
+
 # The entry point swap: NSExtensionMain must be an imported symbol, or the
 # appex would run the (empty) SPM main and exit instead of serving previews.
 # grep must drain the pipe (no -q): under pipefail, grep -q exiting early

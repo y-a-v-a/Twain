@@ -9,10 +9,10 @@ final class HighlightingMarkdownCache {
     /// The document's own URL. Foundation's parser resolves relative image destinations
     /// against it at parse time, so document-relative images come out as absolute file URLs
     /// that Textual's default attachment loader can fetch.
-    private let baseParser: FrontMatterParser<AttributedStringMarkdownParser>
+    private let baseParser: TwainMarkdownParser
 
     init(baseURL: URL? = nil) {
-        baseParser = FrontMatterParser(base: AttributedStringMarkdownParser(baseURL: baseURL, syntaxExtensions: twainSyntaxExtensions))
+        baseParser = twainMarkdownParser(baseURL: baseURL)
     }
 
     private(set) var markdown: String = ""
@@ -375,9 +375,15 @@ final class SearchState {
             guard upperBound > lowerBound else { return nil }
 
             let blockText = String(attributedString[run.range].characters)
+            // Mermaid diagrams are one character in the text but a picture on screen; size them
+            // with the same rule their attachment uses.
+            let diagramWidth = layout.contentWidth > 0 ? layout.contentWidth : nil
+            let diagramHeight = attributedString.runs[run.range.lowerBound].twain.mermaidDiagram?
+                .fitted(toWidth: diagramWidth).height ?? 0
             return makeRenderedBlock(
                 range: lowerBound..<upperBound,
                 text: blockText,
+                diagramHeight: diagramHeight,
                 intent: run.intent,
                 tableRowRanges: run.tableRowRanges.compactMap { rowRange in
                     let rowLowerBound = offset(of: rowRange.lowerBound)
@@ -396,6 +402,7 @@ final class SearchState {
                 makeRenderedBlock(
                     range: 0..<text.count,
                     text: text,
+                    diagramHeight: 0,
                     intent: nil,
                     tableRowRanges: [],
                     layout: layout
@@ -423,11 +430,20 @@ final class SearchState {
     private static func makeRenderedBlock(
         range: Range<Int>,
         text: String,
+        diagramHeight: CGFloat,
         intent: PresentationIntent.IntentType?,
         tableRowRanges: [Range<Int>],
         layout: BlockLayoutMetrics
     ) -> RenderedBlock {
         let pt = layout.pointsPerLineUnit
+
+        // Wrapped text lines, or the fitted height of a Mermaid diagram, which always has a
+        // block of its own (see `topLevelBlockRuns`).
+        func proseLineUnits() -> CGFloat {
+            diagramHeight > 0
+                ? diagramHeight / pt
+                : estimatedLineUnits(for: text, charactersPerLine: layout.charactersPerLine())
+        }
 
         switch intent?.kind {
         case .header(let level):
@@ -487,7 +503,7 @@ final class SearchState {
             return RenderedBlock(
                 range: range,
                 topSurround: 0,
-                contentHeight: estimatedLineUnits(for: text, charactersPerLine: layout.charactersPerLine()),
+                contentHeight: proseLineUnits(),
                 bottomSurround: layout.paragraphBottomSpacing / pt,
                 layoutModel: .character
             )
@@ -496,7 +512,7 @@ final class SearchState {
             return RenderedBlock(
                 range: range,
                 topSurround: 0,
-                contentHeight: estimatedLineUnits(for: text, charactersPerLine: layout.charactersPerLine()),
+                contentHeight: proseLineUnits(),
                 bottomSurround: 0,
                 layoutModel: .character
             )
@@ -504,7 +520,7 @@ final class SearchState {
             return RenderedBlock(
                 range: range,
                 topSurround: 0,
-                contentHeight: estimatedLineUnits(for: text, charactersPerLine: layout.charactersPerLine()),
+                contentHeight: proseLineUnits(),
                 bottomSurround: 0,
                 layoutModel: .character
             )
@@ -563,6 +579,7 @@ final class SearchState {
         let runs = attributedString.runs
         var boundaries: [Boundary] = []
         var lastIntent: PresentationIntent.IntentType?
+        var lastWasDiagram = false
 
         for index in runs.indices {
             // Prefer the enclosing table (if any) over the innermost intent so that every
@@ -575,10 +592,15 @@ final class SearchState {
             }
             let intent = tableIntent ?? components?.last
 
-            if boundaries.isEmpty || intent != lastIntent {
+            // A diagram inside a list or quote gets its own block: it is one character but most
+            // of the height, which would otherwise be spread over the text around it.
+            let isDiagram = runs[index].twain.mermaidDiagram != nil
+
+            if boundaries.isEmpty || intent != lastIntent || isDiagram || lastWasDiagram {
                 boundaries.append(Boundary(index: index, intent: intent))
                 lastIntent = intent
             }
+            lastWasDiagram = isDiagram
         }
 
         return boundaries.enumerated().map { offset, boundary in

@@ -14,6 +14,8 @@ extension AttributeScopes {
         }
 
         public let frontMatter: FrontMatterAttribute
+        /// Sizes a rendered Mermaid diagram's attachment run (see MermaidDiagram.swift).
+        public let mermaidDiagram: MermaidDiagramAttribute
     }
 
     public var twain: TwainAttributes.Type { TwainAttributes.self }
@@ -151,5 +153,6 @@ public struct DocumentText: View {
                 .textual.tableCellStyle(ThemedTableCellStyle(theme: theme, emphasis: .keyColumn))
             StructuredText(markup, parser: FrontMatterSliceParser(base: parser, slice: .body))
         }
+        .environment(\.twainTheme, theme)
     }
 }

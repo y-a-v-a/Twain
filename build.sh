@@ -44,6 +44,9 @@ cp packaging/Twain.sdef "$APP_BUNDLE/Contents/Resources/Twain.sdef"
 # The `twain` CLI ships in the bundle so the app's "Install Command Line Tool…"
 # menu item can copy it to ~/.bin without a source checkout.
 install -m 755 cli/twain "$APP_BUNDLE/Contents/Resources/twain"
+# Licence notices for the bundled Mermaid libraries (MIT and EPL-2.0); EPL requires telling
+# recipients of object code where its source is, so the notices ship with the app.
+cp THIRD-PARTY-NOTICES.md "$APP_BUNDLE/Contents/Resources/THIRD-PARTY-NOTICES.md"
 # Copy the Textual resource bundle (Prism.js syntax highlighting) and the SwiftUIMath bundle
 # (math fonts for Textual's `.math` extension, which Twain enables — see MarkdownSyntax.swift).
 # Without the fonts, formulas draw blank.
