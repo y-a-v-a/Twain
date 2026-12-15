@@ -8,7 +8,8 @@ let package = Package(
         .macOS(.v15)
     ],
     dependencies: [
-        .package(url: "https://github.com/y-a-v-a/textual", revision: "88ab6a85dccf79b5158cc73d9fd90263d70fe7a9")
+        .package(url: "https://github.com/y-a-v-a/textual", revision: "88ab6a85dccf79b5158cc73d9fd90263d70fe7a9"),
+        .package(url: "https://github.com/lukilabs/beautiful-mermaid-swift", exact: "1.0.4")
     ],
     targets: [
         // Theme + Textual styles, shared between the app and the Quick Look
@@ -16,7 +17,8 @@ let package = Package(
         .target(
             name: "TwainRendering",
             dependencies: [
-                .product(name: "Textual", package: "textual")
+                .product(name: "Textual", package: "textual"),
+                .product(name: "BeautifulMermaid", package: "beautiful-mermaid-swift")
             ],
             path: "Sources/TwainRendering"
         ),
