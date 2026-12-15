@@ -444,7 +444,9 @@ public enum MermaidPreflight {
             case .open(let text): output.append(text)
             case .close: output.append("}")
             case .direction(let d): output.append("direction \(d)")
-            case .state(let name): introduce(name)
+            case .state(let name):
+                // The library ignores a bare `state X`, which would lose a state no transition uses.
+                if labels[name] == nil { output.append("\(name) : \(name)") } else { introduce(name) }
             case .transition(let a, let b, let label):
                 introduce(a)
                 introduce(b)
@@ -596,6 +598,8 @@ public enum MermaidPreflight {
         var categories: Int?
         var points = 0
         var lengths: [Int] = []
+        var plotted: [Double] = []
+        var valueRange: (lo: Double, hi: Double)?
         let title = #"(?:"([^"\[\]]*)"|([^\s"\[\]]+))"#
         func number(_ s: String) -> Double? {
             guard let v = Double(s.trimmingCharacters(in: .whitespaces)), v.isFinite, abs(v) < 1e15 else { return nil }
@@ -623,12 +627,14 @@ public enum MermaidPreflight {
                 output.append("x-axis" + quoted(m[1] + m[2]) + " [\(names.joined(separator: ", "))]")
             } else if let m = match(#"^([xy])-axis(?:\s+\#(title))?\s+([^\s"]+)\s*-->\s*([^\s"]+)$"#, line) {
                 guard let r = range(m[4], m[5]) else { return nil }
+                if m[1] == "y", let lo = number(m[4]), let hi = number(m[5]) { valueRange = (lo, hi) }
                 output.append("\(m[1])-axis" + quoted(m[2] + m[3]) + " \(r)")
             } else if let m = match(#"^y-axis\s+\#(title)$"#, line) {
                 output.append("y-axis" + quoted(m[1] + m[2]))
             } else if let m = match(#"^(bar|line)\s*\[([^\[\]]+)\]$"#, line) {
                 let values = m[2].split(separator: ",", omittingEmptySubsequences: false).map(String.init)
                 guard values.allSatisfy({ number($0) != nil }) else { return nil }
+                plotted += values.compactMap(number)
                 lengths.append(values.count)
                 points += values.count
                 output.append("\(m[1]) [\(values.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: ", "))]")
@@ -638,7 +644,24 @@ public enum MermaidPreflight {
         }
         // Values past the last category are silently dropped by the library.
         guard !lengths.isEmpty, points <= maxRows, lengths.allSatisfy({ $0 <= (categories ?? .max) }) else { return nil }
+
+        // Without a y-axis range the library derives one from the data, like this.
+        if valueRange == nil, let lo = plotted.min(), let hi = plotted.max() {
+            let span = hi == lo ? 1 : hi - lo
+            let padded = lo - span * 0.1
+            valueRange = (padded > 0 && padded < span * 0.5 ? 0 : padded, hi + span * 0.1)
+        }
+        guard let valueRange, hasReadableTicks(valueRange.lo, valueRange.hi) else { return nil }
         return output
+    }
+
+    /// Whether the library's value axis (about 6 ticks) works for this range. An interval below
+    /// the values' floating-point precision makes its tick loop spin forever; a merely small one
+    /// repeats labels, which show one decimal below 10 and none from there on.
+    private static func hasReadableTicks(_ lo: Double, _ hi: Double) -> Bool {
+        let interval = (hi - lo) / 6
+        // It rounds to 1, 2, 5 or 10 times a power of ten: 0.7 up becomes 1, 0.07 up becomes 0.1.
+        return interval > 0.7 || (interval > 0.07 && max(abs(lo), abs(hi)) <= 10)
     }
 
     private static func quoted(_ title: String) -> String { title.isEmpty ? "" : " \"\(title)\"" }

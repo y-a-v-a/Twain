@@ -324,4 +324,35 @@ import Testing
     func controlCharactersAndDoubleEscapesAreRejected(source: String) {
         #expect(prepared(source) == nil)
     }
+
+    // MARK: - Found in review
+
+    /// The library's tick loop never ends when the interval is below the values' precision.
+    @Test(arguments: [
+        "xychart-beta\ny-axis 1 --> 1.0000000000000002\nbar [1]",
+        "xychart-beta\nbar [1, 1.0000000000000002]",
+        "xychart-beta\nbar [100000000000000, 100000000000000.02]",
+    ])
+    func axisRangesThatHangAreRejected(_ source: String) {
+        #expect(prepared(source) == nil)
+    }
+
+    /// Ticks at 10, 10.5, 11 would all be labelled without their decimals.
+    @Test func axisRangesWithRepeatedLabelsAreRejected() {
+        #expect(prepared("xychart-beta\nbar [10, 11, 12]") == nil)
+        #expect(prepared("xychart-beta\ny-axis 0 --> 0.1\nbar [0.05]") == nil)
+        #expect(prepared("xychart-beta\nbar [1, 2, 3]") != nil)
+        #expect(prepared("xychart-beta\ny-axis 4000 --> 11000\nbar [5000, 6000]") != nil)
+    }
+
+    @Test func statesWithoutTransitionsAreKept() throws {
+        let source = try #require(prepared("stateDiagram-v2\nstate Isolated\nA --> B"))
+        #expect(source.contains("Isolated : Isolated"))
+        let graph = try #require(MermaidLayout.graph(for: "stateDiagram-v2\nstate Isolated\nA --> B"))
+        guard case .stateDiagram(let nodes, _, _) = graph.content else {
+            Issue.record("not a state diagram")
+            return
+        }
+        #expect(nodes.count == 3)
+    }
 }
