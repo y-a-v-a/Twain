@@ -8,7 +8,7 @@ let package = Package(
         .macOS(.v15)
     ],
     dependencies: [
-        .package(url: "https://github.com/y-a-v-a/textual", revision: "88ab6a85dccf79b5158cc73d9fd90263d70fe7a9"),
+        .package(url: "https://github.com/y-a-v-a/textual", revision: "f313efefaa624036f71086caaed7112fabdfb6c7"),
         .package(url: "https://github.com/lukilabs/beautiful-mermaid-swift", exact: "1.0.4")
     ],
     targets: [
