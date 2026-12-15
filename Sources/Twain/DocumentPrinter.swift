@@ -115,7 +115,9 @@ enum PrintPagination {
                 let extentTop = extent.lowerBound.rounded(.down)
                 // Moving the break is pointless when nothing but blank rows precede the extent
                 // on this page: that would emit an empty page and the extent still wouldn't fit.
-                let hasContentAbove = stride(from: top, to: extentTop, by: 1).contains { !isCleanRow($0) }
+                // A diagram filling the width scans as clean rows, so it counts separately.
+                let hasContentAbove = keepTogether.contains { $0.upperBound > top && $0.upperBound <= extentTop }
+                    || stride(from: top, to: extentTop, by: 1).contains { !isCleanRow($0) }
                 if extentTop > top, hasContentAbove {
                     bottom = extentTop
                 }
@@ -387,10 +389,12 @@ enum DocumentPrinter {
         return RowScan(clean: uniformRows(in: image), diagram: solidBlockRows(in: image))
     }
 
-    /// Marks each pixel row of `image` holding a run of at least `minRun` pure-black pixels:
-    /// the scan-pass stand-ins for Mermaid diagrams. Glyphs never make runs that long; a long
-    /// black rule would make a one-row band, which no break can land strictly inside.
-    static func solidBlockRows(in image: CGImage, minRun: Int = 32) -> [Bool] {
+    /// Marks each pixel row of `image` crossed by a run of pure-black pixels at least `minRun`
+    /// wide or `minColumnRun` tall: the scan-pass stand-ins for Mermaid diagrams. The second
+    /// finds long chains, which the height cap scales down to a narrow strip. Glyphs never make
+    /// runs that long; a long black rule would make a one-row band, which no break can land
+    /// strictly inside.
+    static func solidBlockRows(in image: CGImage, minRun: Int = 32, minColumnRun: Int = 64) -> [Bool] {
         guard let data = image.dataProvider?.data,
               let bytes = CFDataGetBytePtr(data)
         else { return [] }
@@ -399,16 +403,23 @@ enum DocumentPrinter {
         guard image.width > 0, image.height > 0, bytesPerPixel > 0 else { return [] }
 
         var rows = [Bool](repeating: false, count: image.height)
+        var columnRuns = [Int](repeating: 0, count: image.width)
         for y in 0..<image.height {
             let row = bytes + y * image.bytesPerRow
             var run = 0
+            var tallest = 0
             for x in 0..<image.width {
                 // The scan raster is grayscale: the first byte is the pixel's gray value.
-                run = row[x * bytesPerPixel] == 0 ? run + 1 : 0
-                if run >= minRun {
-                    rows[y] = true
-                    break
-                }
+                let isBlack = row[x * bytesPerPixel] == 0
+                run = isBlack ? run + 1 : 0
+                columnRuns[x] = isBlack ? columnRuns[x] + 1 : 0
+                if run >= minRun { rows[y] = true }
+                tallest = max(tallest, columnRuns[x])
+            }
+            if tallest == minColumnRun {
+                for above in (y - minColumnRun + 1)...y { rows[above] = true }
+            } else if tallest > minColumnRun {
+                rows[y] = true
             }
         }
         return rows

@@ -254,6 +254,8 @@ public enum MermaidPreflight {
                 skipSpaces()
                 guard let next = group() else { return nil }
                 text += " \(arrow) \(next.text)"
+                // Before expanding: two long `&` groups multiply into millions of edges.
+                guard edges.count + previous.count * next.ids.count <= maxEdges else { return nil }
                 for a in previous { for b in next.ids { edges.append((a, b)) } }
                 previous = next.ids
             }

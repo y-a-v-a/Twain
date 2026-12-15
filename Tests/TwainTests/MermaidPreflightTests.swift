@@ -451,4 +451,13 @@ import Testing
         #expect(prepared("flowchart TD\nsubgraph S\ndirection LR\nA --> B\nend\nB --> C")
                 == "flowchart TD\nsubgraph S[S]\nA --> B\nend\nB --> C")
     }
+
+    /// 4,000 × 4,000 edges from under 20,000 characters: rejected before they are built.
+    @Test func hugeNodeGroupsAreRejectedWithoutExpanding() {
+        let group = Array(repeating: "A", count: 4000).joined(separator: "&")
+        let elapsed = ContinuousClock().measure {
+            #expect(prepared("graph TD\n\(group)-->\(group)") == nil)
+        }
+        #expect(elapsed < .seconds(1))
+    }
 }

@@ -424,6 +424,40 @@ struct MermaidPrintTests {
         #expect(bottoms.first == 100)
     }
 
+    @Test func fullWidthDiagramAboveAnExtentCountsAsContent() {
+        // Every row scans clean: the first diagram is uniform black across the page.
+        let bottoms = PrintPagination.pageBottoms(
+            contentHeight: 160, pageHeight: 100, keepTogether: [0...50, 70...150]
+        ) { _ in true }
+        #expect(bottoms == [70, 160])
+    }
+
+    /// A long chain is scaled down to a strip narrower than the horizontal scan threshold.
+    @Test func narrowTallDiagramPrintsWholeOnOnePage() async throws {
+        let chain = (0..<99).map { "N\($0) --> N\($0 + 1)" }.joined(separator: "\n")
+        let prose = (0..<12).map { "Paragraph \($0)." }.joined(separator: "\n\n")
+        let markdown = "\(prose)\n\n" + Samples.fenced("flowchart TD\n\(chain)\n")
+        let data = try #require(await DocumentPrinter.makePDFData(job: makeJob(markdown), paperSize: a4))
+        let document = try #require(PDFDocument(data: data))
+        let pages = (0..<document.pageCount).compactMap { document.page(at: $0)?.string }
+        #expect(pages.contains { $0.contains("N0") && $0.contains("N99") })
+        #expect(!pages.contains { $0.contains("N0") && !$0.contains("N99") })
+    }
+
+    @Test func solidBlockRowsFindNarrowTallBlocks() throws {
+        let context = try #require(CGContext(
+            data: nil, width: 64, height: 120, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ))
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 120))
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        context.fill(CGRect(x: 4, y: 10, width: 8, height: 80))   // raster rows 30..<110
+        context.fill(CGRect(x: 30, y: 95, width: 8, height: 20))  // a glyph-sized one
+        let rows = DocumentPrinter.solidBlockRows(in: try #require(context.makeImage()))
+        #expect(rows.indices.filter { rows[$0] } == Array(30..<110))
+    }
+
     @Test func solidBlockRowsFindOnlyLongBlackRuns() throws {
         // 64×6 white gray bitmap: row 1 has a 40-px black run, row 3 a 10-px one.
         let context = try #require(CGContext(
