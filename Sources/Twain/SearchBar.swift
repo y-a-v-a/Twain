@@ -375,9 +375,16 @@ final class SearchState {
             guard upperBound > lowerBound else { return nil }
 
             let blockText = String(attributedString[run.range].characters)
+            // Mermaid diagrams are one character in the text but a picture on screen; size them
+            // with the same rule their attachment uses.
+            let diagramWidth = layout.contentWidth > 0 ? layout.contentWidth : nil
+            let diagramHeight = attributedString[run.range].runs.reduce(CGFloat.zero) { total, run in
+                total + (run.twain.mermaidDiagram?.fitted(toWidth: diagramWidth).height ?? 0)
+            }
             return makeRenderedBlock(
                 range: lowerBound..<upperBound,
                 text: blockText,
+                diagramHeight: diagramHeight,
                 intent: run.intent,
                 tableRowRanges: run.tableRowRanges.compactMap { rowRange in
                     let rowLowerBound = offset(of: rowRange.lowerBound)
@@ -396,6 +403,7 @@ final class SearchState {
                 makeRenderedBlock(
                     range: 0..<text.count,
                     text: text,
+                    diagramHeight: 0,
                     intent: nil,
                     tableRowRanges: [],
                     layout: layout
@@ -423,11 +431,23 @@ final class SearchState {
     private static func makeRenderedBlock(
         range: Range<Int>,
         text: String,
+        diagramHeight: CGFloat,
         intent: PresentationIntent.IntentType?,
         tableRowRanges: [Range<Int>],
         layout: BlockLayoutMetrics
     ) -> RenderedBlock {
         let pt = layout.pointsPerLineUnit
+
+        // Wrapped text lines, with any Mermaid diagram counted at its fitted height instead of
+        // as the single attachment character it is in `text`.
+        func proseLineUnits() -> CGFloat {
+            guard diagramHeight > 0 else {
+                return estimatedLineUnits(for: text, charactersPerLine: layout.charactersPerLine())
+            }
+            let prose = text.filter { $0 != "\u{FFFC}" }
+            return diagramHeight / pt
+                + (prose.isEmpty ? 0 : estimatedLineUnits(for: prose, charactersPerLine: layout.charactersPerLine()))
+        }
 
         switch intent?.kind {
         case .header(let level):
@@ -487,7 +507,7 @@ final class SearchState {
             return RenderedBlock(
                 range: range,
                 topSurround: 0,
-                contentHeight: estimatedLineUnits(for: text, charactersPerLine: layout.charactersPerLine()),
+                contentHeight: proseLineUnits(),
                 bottomSurround: layout.paragraphBottomSpacing / pt,
                 layoutModel: .character
             )
@@ -496,7 +516,7 @@ final class SearchState {
             return RenderedBlock(
                 range: range,
                 topSurround: 0,
-                contentHeight: estimatedLineUnits(for: text, charactersPerLine: layout.charactersPerLine()),
+                contentHeight: proseLineUnits(),
                 bottomSurround: 0,
                 layoutModel: .character
             )
@@ -504,7 +524,7 @@ final class SearchState {
             return RenderedBlock(
                 range: range,
                 topSurround: 0,
-                contentHeight: estimatedLineUnits(for: text, charactersPerLine: layout.charactersPerLine()),
+                contentHeight: proseLineUnits(),
                 bottomSurround: 0,
                 layoutModel: .character
             )
