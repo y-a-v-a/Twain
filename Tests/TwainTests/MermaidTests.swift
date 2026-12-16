@@ -330,9 +330,13 @@ struct MermaidDrawingTests {
         box.theme.colors.link = ThemeColor(light: "#ff00ff", dark: "#ff00ff")
         box.theme.colors.primary = ThemeColor(light: "#00aa00", dark: "#00aa00")
         // ImageRenderer picks up observed changes across a suspension, like a window would on
-        // its next frame.
-        try await Task.sleep(for: .milliseconds(50))
-        let after = try pixels(renderer)
+        // its next frame. How long that takes varies (a fixed 50 ms was too short on a busy
+        // CI runner), so poll with a generous deadline instead of guessing one delay.
+        var after = before
+        for _ in 0..<40 where differingBytes(before, after) <= 1000 {
+            try await Task.sleep(for: .milliseconds(50))
+            after = try pixels(renderer)
+        }
         #expect(differingBytes(before, after) > 1000)
     }
 }
