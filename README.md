@@ -44,24 +44,21 @@ See `twain --help` for all options.
 
 ## Packaged builds
 
-Downloadable builds are produced by the [`Package` workflow](.github/workflows/package.yml).
-Pushing a `v*` tag (e.g. `v0.6.1`) stamps the version into `packaging/Info.plist`, builds a release
-bundle, and publishes `Twain-<version>.zip` as a [GitHub Release](../../releases). The
-workflow can also be run by hand (**Actions → Package → Run workflow**) with a version string.
+Releases are published as `Twain-<version>.zip` on the [Releases page](../../releases). They
+are Apple Silicon (arm64) builds, signed with a Developer ID and notarized by Apple, with the
+notarization ticket stapled to the app, so a downloaded copy opens without a Gatekeeper
+warning, even offline.
 
 After unzipping, drag `Twain.app` to `~/Applications` (or `/Applications`). To get the
 `twain` CLI, launch the app once and choose **Twain → Install Command Line Tool…** — it
 copies the bundled script to `~/.bin/twain`.
 
-These are Apple Silicon (arm64) builds with only an ad-hoc signature — no Apple
-Developer ID, not notarized — so Gatekeeper refuses a downloaded copy by default.
-After unzipping, either clear the quarantine flag:
-
-```bash
-xattr -d com.apple.quarantine Twain.app
-```
-
-or attempt to open it once and allow it via **System Settings → Privacy & Security → Open Anyway**.
+To make a distributable build, run `./build.sh --release` with `SIGN_IDENTITY` set to a
+"Developer ID Application" identity: it then signs with the hardened runtime and a secure
+timestamp. `packaging/notarize.sh` submits the app to Apple and staples the ticket. The
+[`Package` workflow](.github/workflows/package.yml) does all of this when a `v*` tag is
+pushed, but only once the signing certificate and an App Store Connect API key are stored
+as repository secrets.
 
 ## Keyboard Shortcuts
 
