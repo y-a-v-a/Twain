@@ -1,4 +1,5 @@
 import Foundation
+import TwainRendering
 
 // GFM task-list markers (`- [x]` / `- [ ]`) are not part of CommonMark, and Apple's
 // AttributedString Markdown parser (which Textual builds on) leaves them as literal list-item
@@ -12,38 +13,47 @@ extension AttributedString {
     /// marker text skips the run-by-run rebuild entirely. False positives (a `[x]` in prose or
     /// code) are harmless — they just fall through to the full scan below.
     func expandingTaskListMarkers(ifPresentIn markdown: String) -> AttributedString {
-        guard markdown.contains("[x]") || markdown.contains("[X]") || markdown.contains("[ ]")
+        guard markdown.containsASCII(caseInsensitive: "[x]") || markdown.containsASCII(caseInsensitive: "[ ]")
         else { return self }
         return expandingTaskListMarkers()
     }
 
     func expandingTaskListMarkers() -> AttributedString {
-        var output = AttributedString()
         var seenListItems: Set<Int> = []
-        var didReplace = false
-
-        // Rebuild by appending run slices rather than mutating in place: a replacement changes
-        // the character count, which would invalidate the remaining runs' ranges.
+        var markers: [(offset: Int, glyph: String, attributes: AttributeContainer)] = []
+        var cursor = startIndex
+        var cursorOffset = 0
         for run in runs {
-            let slice = self[run.range]
-            if let replacement = Self.taskMarkerExpansion(
-                text: String(slice.characters),
-                run: run,
-                seenListItems: &seenListItems
-            ) {
-                didReplace = true
-                output.append(AttributedString(replacement, attributes: run.attributes))
-            } else {
-                output.append(AttributedString(slice))
-            }
+            guard let glyph = Self.taskMarkerGlyph(for: run, in: self, seenListItems: &seenListItems)
+            else { continue }
+            // Runs ascend, so each offset is counted from the previous marker.
+            cursorOffset += characters.distance(from: cursor, to: run.range.lowerBound)
+            cursor = run.range.lowerBound
+            markers.append((cursorOffset, glyph, run.attributes))
         }
+        guard !markers.isEmpty else { return self }
 
-        return didReplace ? output : self
+        // One edit per marker, so the cost follows the number of task items rather than the
+        // number of runs. Last marker first: an edit shortens the text, which leaves the
+        // offsets of the markers before it alone. Indices are looked up again for every edit
+        // because an edit invalidates the ones taken earlier.
+        var output = self
+        for marker in markers.reversed() {
+            let start = output.characters.index(output.startIndex, offsetBy: marker.offset)
+            let end = output.characters.index(start, offsetBy: Self.taskMarkerLength)
+            output.replaceSubrange(start..<end, with: AttributedString(marker.glyph, attributes: marker.attributes))
+        }
+        return output
     }
 
-    private static func taskMarkerExpansion(
-        text: String,
-        run: Runs.Run,
+    /// Every marker (`[x]`, `[X]`, `[ ]`) is this many characters.
+    private static let taskMarkerLength = 3
+
+    /// The glyph that replaces the marker opening `run`, or nil when the run does not open a
+    /// task item. The run's text is only read for runs that can be a marker.
+    private static func taskMarkerGlyph(
+        for run: Runs.Run,
+        in string: AttributedString,
         seenListItems: inout Set<Int>
     ) -> String? {
         // GFM only recognizes a marker directly after the list bullet: the run must sit in a
@@ -63,13 +73,11 @@ extension AttributedString {
         // A literal `[x]` in inline code is content, not a marker.
         if run.inlinePresentationIntent?.contains(.code) == true { return nil }
 
-        for (marker, glyph) in [("[x]", "☑"), ("[X]", "☑"), ("[ ]", "☐")] {
-            if text == marker {
-                return glyph
-            }
-            if text.hasPrefix(marker + " ") {
-                return glyph + text.dropFirst(marker.count)
-            }
+        // The marker is the whole run or is followed by a space.
+        let opening = String(string[run.range].characters.prefix(taskMarkerLength + 1))
+        for (marker, glyph) in [("[x]", "☑"), ("[X]", "☑"), ("[ ]", "☐")]
+        where opening == marker || opening == marker + " " {
+            return glyph
         }
 
         return nil

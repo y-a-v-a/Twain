@@ -134,7 +134,6 @@ struct ContentView: View {
         .onChange(of: text, initial: true) {
             searchState.updateDocument(markdown: text, using: searchCache)
             scriptHandle?.sourceText = text
-            scriptHandle?.renderedText = searchCache.plainText
         }
         .onChange(of: fontSize, initial: true) { pushLayout() }
         .onChange(of: viewportSize.width) { pushLayout() }
@@ -232,7 +231,10 @@ struct ContentView: View {
             path: resolvedFilePath
         )
         handle.sourceText = text
-        handle.renderedText = searchCache.plainText
+        // Read on demand: the cache always holds the parse of the text on screen.
+        handle.renderedTextSource = { [searchCache] in
+            MainActor.assumeIsolated { searchCache.plainText }
+        }
         handle.onClose = { dismiss() }
         ScriptingRegistry.shared.register(handle)
         scriptHandle = handle

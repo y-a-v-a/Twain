@@ -259,7 +259,7 @@ extension AttributedString {
     /// and adjacent diagrams stay separate blocks. Raw-source gate first: documents that never
     /// mention "mermaid" skip the run scan entirely.
     func expandingMermaidDiagrams(ifPresentIn markdown: String, maxHeight: CGFloat? = nil) -> AttributedString {
-        guard markdown.range(of: "mermaid", options: .caseInsensitive) != nil else { return self }
+        guard markdown.containsASCII(caseInsensitive: "mermaid") else { return self }
 
         // Each mermaid code block as (its intent, its range); a block may span several runs.
         var blocks: [(intent: PresentationIntent, languageHint: String, range: Range<Index>)] = []
