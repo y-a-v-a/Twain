@@ -176,6 +176,14 @@ import Testing
         #expect(prepared("graph TD\nA\nstyle A fill:red,stroke:#333") == "flowchart TD\nA\nstyle A stroke:#333333")
         #expect(prepared("graph TD\nA\nstyle A stroke:hsl(1,2%,3%),stroke-width:2px") == "flowchart TD\nA\nstyle A stroke-width:2px")
         #expect(prepared("graph TD\nA\nstyle A fill:red") == "flowchart TD\nA")
+        #expect(prepared("graph TD\nA\nstyle A fill:rgba(255,0,0,1.5)") == "flowchart TD\nA")
+        #expect(prepared("graph TD\nA\nstyle A fill:rgb(256,0,0)") == "flowchart TD\nA")
+    }
+
+    @Test func translucentColoursKeepTheirAlpha() {
+        #expect(prepared("graph TD\nA\nstyle A fill:rgba(255,255,255,0.5)")
+                == "flowchart TD\nA\nstyle A fill:#ffffff80,color:#000000")
+        #expect(prepared("graph TD\nA\nstyle A fill:#fff8") == "flowchart TD\nA\nstyle A fill:#ffffff88,color:#000000")
     }
 
     // MARK: - State diagrams
@@ -235,6 +243,7 @@ import Testing
         #expect(prepared("classDiagram\nclass A {\n+int x\n}\nA \"1\" --> \"*\" B : has")
                 == "classDiagram\nclass A {\n+int x\n}\nA \"1\" --> \"*\" B : has")
         #expect(prepared("classDiagram-v2\ndirection LR\nA ..> B") == "classDiagram\nA ..> B")
+        #expect(prepared("classDiagram\nclass Lone\nclass Box~T~") == "classDiagram\nclass Lone\nclass Box~T~")
     }
 
     @Test(arguments: [
@@ -243,6 +252,7 @@ import Testing
         "classDiagram\nFoo--Bar",
         "classDiagram\nnamespace N {\nclass A\n}",  // parsed but not drawn
         "classDiagram\nclass A {\n+x",   // unclosed body swallows the rest
+        "classDiagram\nclass A {\nclass B {\n}\n}",
         "classDiagram\nnote for A \"n\"",
         "classDiagram\nA <|--|> B",
         "classDiagram\nA:::hot",
@@ -256,6 +266,7 @@ import Testing
     @Test func erDiagramsAreNormalised() {
         #expect(prepared("erDiagram\nCUSTOMER||--o{ORDER : places\nORDER {\nint id PK, FK\nstring note \"free text\"\n}\nITEM")
                 == "erDiagram\nCUSTOMER ||--o{ ORDER : \"places\"\nORDER {\nint id PK FK\nstring note \"free text\"\n}\nITEM {\n}")
+        #expect(prepared("erDiagram\ndirection LR\nA ||--|| B : x") == "erDiagram\nA ||--|| B : \"x\"")
     }
 
     @Test(arguments: [
@@ -305,6 +316,16 @@ import Testing
         #expect(prepared(er) == nil)
         let classes = "classDiagram\n" + (0..<MermaidPreflight.maxEdges).map { "C\($0 % 30) --> C\($0 % 11)" }.joined(separator: "\n")
         #expect(prepared(classes) != nil)
+        #expect(prepared(classes + "\nC0 --> C1") == nil)
+        let states = "stateDiagram-v2\n" + (0..<MermaidPreflight.maxEdges).map { "S\($0 % 30) --> S\($0 % 11)" }.joined(separator: "\n")
+        #expect(prepared(states) != nil)
+        #expect(prepared(states + "\nS0 --> S1") == nil)
+        let messages = "sequenceDiagram\n" + (0..<MermaidPreflight.maxRows).map { _ in "A->>B: x" }.joined(separator: "\n")
+        #expect(prepared(messages) != nil)
+        #expect(prepared(messages + "\nA->>B: x") == nil)
+        let points = (0..<MermaidPreflight.maxRows).map(String.init).joined(separator: ", ")
+        #expect(prepared("xychart-beta\nline [\(points)]") != nil)
+        #expect(prepared("xychart-beta\nline [\(points), 1000]") == nil)
     }
 
     @Test(arguments: [
