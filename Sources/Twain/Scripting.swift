@@ -25,8 +25,16 @@ final class ScriptableDocument: NSObject, @unchecked Sendable {
     /// The raw Markdown currently shown — follows Cmd+R and live reloads.
     @objc var sourceText: String = ""
 
-    /// The plain text after Markdown parsing (the same string search runs against).
-    @objc var renderedText: String = ""
+    /// The plain text after Markdown parsing (the same string search runs against). Fetched
+    /// from `renderedTextSource` when a script asks: extracting it from a long document is
+    /// slow, and most windows are never scripted.
+    @objc var renderedText: String {
+        get { renderedTextSource() }
+        set { renderedTextSource = { newValue } }
+    }
+
+    /// Supplies `renderedText`; wired to the window's parse cache by the view.
+    var renderedTextSource: () -> String = { "" }
 
     /// Closes the window this document belongs to; wired to SwiftUI's `dismiss` by the view.
     @MainActor var onClose: (() -> Void)?

@@ -39,25 +39,40 @@ extension FrontMatter {
     /// as a YAML mapping; otherwise the document comes back untouched, so a document that
     /// merely opens with a thematic break keeps rendering as Markdown.
     public static func extract(from markdown: String) -> (frontMatter: FrontMatter?, body: String) {
-        let lines = markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        guard var opening = lines.first else { return (nil, markdown) }
-        if opening.hasPrefix("\u{FEFF}") { opening = opening.dropFirst() }
-        guard opening.trimmingCharacters(in: .whitespaces) == "---" else { return (nil, markdown) }
+        // Lines are read one at a time and only as far as the closing fence: most documents
+        // have no front matter, and splitting all of a long document to find that out is slow.
+        var blockLines: [Substring] = []
+        var lineStart = markdown.startIndex
+        var isOpening = true
+        while true {
+            let lineEnd = markdown[lineStart...].firstIndex(where: \.isNewline) ?? markdown.endIndex
+            var line = markdown[lineStart..<lineEnd]
 
-        guard let closingIndex = lines.indices.dropFirst().first(where: { index in
-            let line = lines[index].trimmingCharacters(in: .whitespaces)
-            return line == "---" || line == "..."
-        }) else { return (nil, markdown) }
+            if isOpening {
+                if line.hasPrefix("\u{FEFF}") { line = line.dropFirst() }
+                guard line.trimmingCharacters(in: .whitespaces) == "---" else { return (nil, markdown) }
+                isOpening = false
+            } else if Self.isClosingFence(line) {
+                guard let entries = YAMLSubset.parseDocument(blockLines[...]) else {
+                    return (nil, markdown)
+                }
+                let bodyStart = lineEnd < markdown.endIndex ? markdown.index(after: lineEnd) : markdown.endIndex
+                return (FrontMatter(entries: entries), String(markdown[bodyStart...]))
+            } else {
+                blockLines.append(line)
+            }
 
-        guard let entries = YAMLSubset.parseDocument(lines[1..<closingIndex]) else {
-            return (nil, markdown)
+            guard lineEnd < markdown.endIndex else { return (nil, markdown) }
+            lineStart = markdown.index(after: lineEnd)
         }
+    }
 
-        let closing = lines[closingIndex]
-        let bodyStart = closing.endIndex < markdown.endIndex
-            ? markdown.index(after: closing.endIndex)
-            : markdown.endIndex
-        return (FrontMatter(entries: entries), String(markdown[bodyStart...]))
+    private static func isClosingFence(_ line: Substring) -> Bool {
+        // Cheap reject first: a document that opens with a thematic break and never closes
+        // the "block" would otherwise trim every one of its lines.
+        guard line.utf8.contains(where: { $0 == 0x2D || $0 == 0x2E }) else { return false }
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        return trimmed == "---" || trimmed == "..."
     }
 }
 
