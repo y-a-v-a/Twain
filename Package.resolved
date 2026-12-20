@@ -1,5 +1,5 @@
 {
-  "originHash" : "ecd1ab38c69e722c9fb3d6ee6a7e033098855c37de250fa63c23a772dfdc8fd3",
+  "originHash" : "8c5ae100e10fff9c0e50911659bcd0bad08ad95441e8cab809cd59a16cf4df70",
   "pins" : [
     {
       "identity" : "beautiful-mermaid-swift",
@@ -41,7 +41,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/y-a-v-a/textual",
       "state" : {
-        "revision" : "1b54b88fc9e34cecd6cb75985e086cc2844283ee"
+        "revision" : "ec356fae746c88ddf9a18d89f888f2802024d781"
       }
     }
   ],

@@ -16,6 +16,7 @@ struct ContentView: View {
     /// search scroll-to so the active match is positioned by real pixels, not just an estimate.
     @State private var viewportSize: CGSize = .zero
     @State private var contentHeight: CGFloat = 0
+    @State private var scrollTask: Task<Void, Never>?
     @State private var fileWatcher: FileWatcher?
     /// This window's entry in the AppleScript `documents` collection.
     @State private var scriptHandle: ScriptableDocument?
@@ -92,6 +93,7 @@ struct ContentView: View {
                     .font(font)
                     .fontDesign(useSerifFont && theme.serifFontFamily == nil ? .serif : .default)
                     .textual.textSelection(.enabled)
+                    .textual.blockLayoutMode(.lazy)
                     .textual.highlighterTheme(theme.highlighterTheme)
                     .padding(contentInset)
                     .padding(.top, isSearching ? Self.searchTopInset : 0)
@@ -266,9 +268,34 @@ struct ContentView: View {
     }
 
     private func scrollToMatch(proxy: ScrollViewProxy) {
+        let viewport = viewportSize.height
+
+        // Blocks that were never on screen have no exact position, so scroll to the block with the
+        // match rather than to a fraction of the document.
+        if let target = searchState.currentMatchTarget {
+            // `scrollTo(anchor:)` puts the block's point at `anchor.y` at the same fraction of the
+            // viewport. Any anchor shows a block that fits; in a taller one, show the match.
+            let excess = target.height - viewport
+            let anchorY = excess > 0
+                ? min(max((target.matchY - 0.3 * viewport) / excess, 0), 1)
+                : 0.3
+            let anchor = UnitPoint(x: 0, y: anchorY)
+            // SwiftUI occasionally drops a scroll to a block that doesn't exist yet, mostly when the
+            // document changes in the same update, as it does here to highlight the matches. So scroll
+            // after the update, and once more, which does nothing when the first scroll arrived.
+            scrollTask?.cancel()
+            scrollTask = Task { @MainActor in
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    proxy.scrollTo(target.id, anchor: anchor)
+                }
+                try? await Task.sleep(for: .milliseconds(250))
+                if !Task.isCancelled { proxy.scrollTo(target.id, anchor: anchor) }
+            }
+            return
+        }
+
         guard let fraction = searchState.currentMatchFraction else { return }
 
-        let viewport = viewportSize.height
         let content = contentHeight
 
         // `scrollTo(anchor:)` aligns the content point at `anchor.y` with the same fraction of the
