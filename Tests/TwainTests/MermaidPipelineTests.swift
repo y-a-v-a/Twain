@@ -176,6 +176,42 @@ struct MermaidPipelineTests {
         }
     }
 
+    /// Edges around nested subgraphs, which the library lays out in pieces or relative to a parent.
+    @Test(arguments: [
+        // The Mermaid docs example: B1 --> B2 links two subgraphs inside a third.
+        "flowchart LR\nsubgraph TOP\ndirection TB\nsubgraph B1\ndirection RL\ni1 --> f1\nend\nsubgraph B2\ndirection BT\ni2 --> f2\nend\nend\nA --> TOP --> B\nB1 --> B2",
+        // Neighbours inside a subgraph, one of them a subgraph too: misplaced before 2.0.1.
+        "flowchart TD\nsubgraph T\na --> B\nsubgraph B\nx --> y\nend\nend",
+        "flowchart LR\nsubgraph T\nsubgraph A\nw --> x\nend\nsubgraph B\ny --> z\nend\nend\nA --> B",
+        "stateDiagram-v2\nstate T {\na --> B\nstate B {\nx --> y\n}\n}",
+        "flowchart TD\nsubgraph T\nsubgraph M\na --> b\nend\nend\nz --> M",
+        "flowchart TD\nsubgraph T\nc --> N\nsubgraph M\nsubgraph N\na --> b\nend\nend\nend",
+        "flowchart TD\nsubgraph T\nsubgraph M\na --> b\nend\na --> c\nend",
+        "stateDiagram-v2\nstate S {\ndirection LR\nx --> T\nstate T {\ndirection TB\na --> b\n}\n}",
+    ])
+    func edgesEndAtTheirNodesAndSubgraphs(source: String) throws {
+        let graph = try #require(MermaidLayout.graph(for: source))
+        let edges = try #require(graph.flowchartEdges)
+        var frames: [String: CGRect] = [:]
+        for node in graph.flowchartNodes ?? [] {
+            frames[node.id] = CGRect(x: node.x, y: node.y, width: node.width, height: node.height)
+        }
+        var pending = graph.flowchartGroups ?? []
+        while let group = pending.popLast() {
+            frames[group.id] = CGRect(x: group.x, y: group.y, width: group.width, height: group.height)
+            pending += group.children
+        }
+        #expect(!edges.isEmpty)
+        for edge in edges {
+            let start = try #require(edge.points.first, "\(edge.source) --> \(edge.target) is not drawn")
+            let end = try #require(edge.points.last)
+            for (id, point) in [(edge.source, start), (edge.target, end)] {
+                let frame = try #require(frames[id]).insetBy(dx: -4, dy: -4)
+                #expect(frame.contains(CGPoint(x: point.x, y: point.y)), "\(edge.source) --> \(edge.target) misses \(id)")
+            }
+        }
+    }
+
     @Test func stateDiagramKeepsItsStatesAndTransitions() throws {
         let graph = try #require(MermaidLayout.graph(for: Pipeline.state))
         guard case .stateDiagram(let nodes, let edges, let groups) = graph.content else {

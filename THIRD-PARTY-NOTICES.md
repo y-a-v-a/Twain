@@ -3,9 +3,10 @@
 Twain's Mermaid diagram support includes the following software. Both are compiled into the
 Twain app and its Quick Look extension.
 
-## BeautifulMermaid (beautiful-mermaid-swift) 1.0.4
+## BeautifulMermaid (beautiful-mermaid-swift) 2.0.1
 
-- Source: https://github.com/lukilabs/beautiful-mermaid-swift (tag 1.0.4, revision 6a23a29e91af8f5b3e9fc09945332ca193bd69ec)
+- Source: https://github.com/y-a-v-a/beautiful-mermaid-swift (tag 2.0.1, revision f1776eac2d0fe78be749fa161dedc95445cab5b4),
+  a fork of https://github.com/lukilabs/beautiful-mermaid-swift
 - License: MIT
 
 ```

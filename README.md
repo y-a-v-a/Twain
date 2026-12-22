@@ -223,7 +223,7 @@ they take a few seconds.
 ## Stack
 
 - SwiftUI + [Textual](https://github.com/gonzalezreal/textual) for native Markdown rendering with Prism.js syntax highlighting
-- [BeautifulMermaid](https://github.com/lukilabs/beautiful-mermaid-swift) (MIT) for native Mermaid
+- [BeautifulMermaid](https://github.com/y-a-v-a/beautiful-mermaid-swift) (MIT) for native Mermaid
   diagram layout and drawing, with [elk-swift](https://github.com/lukilabs/elk-swift) (EPL-2.0) for graph
   layout — see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 - Swift Package Manager
