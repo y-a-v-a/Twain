@@ -151,6 +151,9 @@ public struct DocumentText: View {
                     ThemedTableStyle(theme: theme, trailingSpacing: theme.styleLayout.tableBottomSpacing)
                 )
                 .textual.tableCellStyle(ThemedTableCellStyle(theme: theme, emphasis: .keyColumn))
+                // One short table. In the lazy mode its block could get the same scroll id as the
+                // first block of the body.
+                .textual.blockLayoutMode(.eager)
             StructuredText(markup, parser: FrontMatterSliceParser(base: parser, slice: .body))
         }
         .environment(\.twainTheme, theme)

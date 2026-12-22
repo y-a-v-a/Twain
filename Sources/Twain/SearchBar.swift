@@ -324,6 +324,7 @@ final class SearchState {
     /// a live window resize.
     @ObservationIgnored private var document: HighlightingMarkdownCache?
     @ObservationIgnored private var cachedDocumentBlocks: (revision: Int, blocks: DocumentBlocks)?
+    @ObservationIgnored private var cachedScrollTargets: (revision: Int, targets: [(id: String, range: Range<Int>)])?
     @ObservationIgnored private var cachedEstimate: (revision: Int, estimate: BlockEstimate)?
     private var documentRevision: Int = 0
     private var layoutRevision: Int = 0
@@ -435,6 +436,55 @@ final class SearchState {
         // content/viewport heights. (A fractional bias here is wrong: it shifts the match by a
         // fraction of the *whole document*, which is huge on long documents.)
         return min(max(weightedFraction, 0), 1)
+    }
+
+    /// The block that holds the current match, with estimates of its height and of how far down
+    /// the match is in it. Nil for a match in the front matter, which is at the top.
+    struct MatchTarget: Equatable {
+        let id: String
+        let height: CGFloat
+        let matchY: CGFloat
+    }
+
+    var currentMatchTarget: MatchTarget? {
+        guard hasMatches, let document else { return nil }
+        let matchOffset = matches[currentMatchIndex].lowerBound
+
+        guard let target = scrollTargets(for: document).last(where: { $0.range.lowerBound <= matchOffset }),
+              target.range.contains(matchOffset)
+        else { return nil }
+
+        let estimate = blockEstimate(for: document)
+        let lineHeight = layout.pointsPerLineUnit
+        func y(_ offset: Int) -> CGFloat {
+            guard let index = estimate.blockIndex(containing: offset) else { return 0 }
+            let block = estimate.blocks[index]
+            let position = block.localFraction(for: offset, in: estimate.document) * block.weight
+            return (estimate.weightBefore[index] + position) * lineHeight
+        }
+        let top = y(target.range.lowerBound)
+        return MatchTarget(
+            id: target.id,
+            height: y(target.range.upperBound - 1) - top + lineHeight,
+            matchY: y(matchOffset) - top
+        )
+    }
+
+    private func scrollTargets(for document: HighlightingMarkdownCache) -> [(id: String, range: Range<Int>)] {
+        if let cachedScrollTargets, cachedScrollTargets.revision == document.revision {
+            return cachedScrollTargets.targets
+        }
+
+        // The body renders in a `StructuredText` of its own
+        let (frontMatter, body) = document.attributedString.splitFrontMatter()
+        var offset = frontMatter.characters.count
+        let targets = StructuredText.scrollTargets(in: body).map { target in
+            let start = offset
+            offset += body[target.range].characters.count
+            return (id: target.id, range: start..<offset)
+        }
+        cachedScrollTargets = (document.revision, targets)
+        return targets
     }
 
     /// The block estimate for the current document and layout, reusing whatever is still valid:
