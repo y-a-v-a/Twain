@@ -117,6 +117,9 @@ struct ContentView: View {
             }
             .animation(.easeInOut(duration: 0.15), value: isSearching)
             .onChange(of: searchState.scrollTarget) {
+                // Whatever comes next (another match, one in the front matter, or no search at all),
+                // the second scroll to the previous match must not follow it.
+                scrollTask?.cancel()
                 guard isSearching, searchState.hasMatches else { return }
                 scrollToMatch(proxy: proxy)
             }
@@ -283,8 +286,8 @@ struct ContentView: View {
             // SwiftUI occasionally drops a scroll to a block that doesn't exist yet, mostly when the
             // document changes in the same update, as it does here to highlight the matches. So scroll
             // after the update, and once more, which does nothing when the first scroll arrived.
-            scrollTask?.cancel()
             scrollTask = Task { @MainActor in
+                guard !Task.isCancelled else { return }
                 withAnimation(.easeInOut(duration: 0.2)) {
                     proxy.scrollTo(target.id, anchor: anchor)
                 }
