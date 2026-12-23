@@ -1,7 +1,7 @@
 import Testing
 @testable import TwainRendering
 
-/// `MermaidPreflight.prepare` stands between a ```mermaid block and BeautifulMermaid 1.0.4.
+/// `MermaidPreflight.prepare` stands between a ```mermaid block and BeautifulMermaid 2.0.1.
 /// Policy, in order: never crash > never show a wrong diagram silently > render as much as possible.
 ///
 /// Every input here was checked against the library (parse + layout + draw) while writing the

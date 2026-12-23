@@ -1,6 +1,6 @@
 import Foundation
 
-/// Gatekeeper between a ```mermaid block and BeautifulMermaid 1.0.4.
+/// Gatekeeper between a ```mermaid block and BeautifulMermaid 2.0.1.
 ///
 /// The library crashes the process on some inputs (traps inside its xychart parser and inside
 /// elk-swift) and silently misparses or misdraws others. `prepare` accepts only statement forms
@@ -726,16 +726,17 @@ public enum MermaidPreflight {
         return output
     }
 
-    /// Whether the library's value axis (about 6 ticks) works for this range. An interval below
-    /// the values' floating-point precision makes its tick loop spin forever; a merely small one
-    /// repeats labels, which show one decimal below 10 and none from there on.
+    /// Whether the library's value axis (about 6 ticks) works for this range. Stricter than 2.0.0
+    /// needs: before it, a very small interval made the tick loop spin forever, and a merely small
+    /// one repeated labels.
     private static func hasReadableTicks(_ lo: Double, _ hi: Double) -> Bool {
         let interval = (hi - lo) / 6
         // It rounds to 1, 2, 5 or 10 times a power of ten: 0.7 up becomes 1, 0.07 up becomes 0.1.
         return interval > 0.7 || (interval > 0.07 && max(abs(lo), abs(hi)) <= 10)
     }
 
-    /// The library's `_formatTickValue`.
+    /// Coarser than the library's labels, which get as many decimals as it takes to tell them apart,
+    /// so a range that passes here is always readable.
     private static func tickLabel(_ v: Double) -> String {
         if v == v.rounded() && abs(v) < 1e15 { return String(Int(v)) }
         return abs(v) < 10 ? String(format: "%.1f", v) : String(format: "%.0f", v)

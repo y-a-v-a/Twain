@@ -1,13 +1,13 @@
 {
-  "originHash" : "8c5ae100e10fff9c0e50911659bcd0bad08ad95441e8cab809cd59a16cf4df70",
+  "originHash" : "194536b38c2762ba33390e571007e228f2f41893a90386e44bbb695777b51dac",
   "pins" : [
     {
       "identity" : "beautiful-mermaid-swift",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/lukilabs/beautiful-mermaid-swift",
+      "location" : "https://github.com/y-a-v-a/beautiful-mermaid-swift",
       "state" : {
-        "revision" : "6a23a29e91af8f5b3e9fc09945332ca193bd69ec",
-        "version" : "1.0.4"
+        "revision" : "f1776eac2d0fe78be749fa161dedc95445cab5b4",
+        "version" : "2.0.1"
       }
     },
     {
@@ -33,7 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/y-a-v-a/swiftui-math",
       "state" : {
-        "revision" : "4517520f04777172c9f354cab003d79fdce02d6c"
+        "revision" : "8e5f43733a37b9868327c712b07bea95b0110999",
+        "version" : "0.2.0"
       }
     },
     {
@@ -41,7 +42,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/y-a-v-a/textual",
       "state" : {
-        "revision" : "ec356fae746c88ddf9a18d89f888f2802024d781"
+        "revision" : "ed40ed40d9f4099e1963b24d26bd361c0173523b"
       }
     }
   ],

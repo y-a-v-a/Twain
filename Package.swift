@@ -8,8 +8,8 @@ let package = Package(
         .macOS(.v15)
     ],
     dependencies: [
-        .package(url: "https://github.com/y-a-v-a/textual", revision: "ec356fae746c88ddf9a18d89f888f2802024d781"),
-        .package(url: "https://github.com/lukilabs/beautiful-mermaid-swift", exact: "1.0.4")
+        .package(url: "https://github.com/y-a-v-a/textual", revision: "ed40ed40d9f4099e1963b24d26bd361c0173523b"),
+        .package(url: "https://github.com/y-a-v-a/beautiful-mermaid-swift", exact: "2.0.1")
     ],
     targets: [
         // Theme + Textual styles, shared between the app and the Quick Look
