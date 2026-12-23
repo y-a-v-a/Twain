@@ -56,9 +56,9 @@ copies the bundled script to `~/.bin/twain`.
 To make a distributable build, run `./build.sh --release` with `SIGN_IDENTITY` set to a
 "Developer ID Application" identity: it then signs with the hardened runtime and a secure
 timestamp. `packaging/notarize.sh` submits the app to Apple and staples the ticket. The
-[`Package` workflow](.github/workflows/package.yml) does all of this when a `v*` tag is
-pushed, but only once the signing certificate and an App Store Connect API key are stored
-as repository secrets.
+[`Package` workflow](.github/workflows/package.yml) can do all of this too. It only runs when
+started by hand, and needs the signing certificate and an App Store Connect API key stored as
+repository secrets.
 
 ## Keyboard Shortcuts
 
